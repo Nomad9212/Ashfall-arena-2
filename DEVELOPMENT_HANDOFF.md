@@ -1,6 +1,6 @@
 # Ashfall Arena 2 — development handoff
 
-Current baseline: AA-03.2, 2026-12-12. Main branch. Observer entry: hollow-playback.html?v=302. Latest telemetry integration commit: 103902001a3088b7a5365d288066ec986e234bc1.
+Current baseline: AA-03.3, 2026-12-12. Main branch. Observer entry: hollow-playback.html?v=303. Latest mission presentation commit: 7c993213685a050baa13b33faa70ba37cc9b7245. Latest telemetry integration commit: 103902001a3088b7a5365d288066ec986e234bc1.
 
 ## Creator's goal
 Nomad wants a visually engaging, autonomous fictional Ashfall game sandbox: choose formations and environment, press Play, observe independently animated characters. Door Kickers is the overhead presentation and interface reference, not a claim of equivalent tactical AI. Keep original rotatable 3D structures. The creator dislikes teleporting markers, disconnected prototypes, numerical dashboards masquerading as games, and losing old features during updates. No image generation unless explicitly authorized. Scenario outcomes and new lore are non-canon until approved.
@@ -21,6 +21,9 @@ Nomad wants a visually engaging, autonomous fictional Ashfall game sandbox: choo
 
 ## Current truth and validation
 AA-03.2 restores per-character selectable equipment before first round, default profile equipment, cosmetic token counters, independently toggleable direction glyphs and firing/reload rings in overhead and 3D. Selection is included in snapshots and export. The original telemetry is seed/round-derived, not actual weapon action, aiming, ammunition or perception. No physical navigation, room clearing, weapon simulation, real-world tactics, or medical/signal loss model is implemented in this main app. AA-03.1 eliminated random floor changes; characters remain on assigned floors with small decorative position changes. The underlying contest is a fictional rune-seal board game. Do not present it as actual autonomous building-clearing AI. 25 seeded missions and 11,872 telemetry observations tested in AA-03.2; game results unchanged by equipment choices; JS syntax and control ID references checked. Live browser, mobile rendering, and Pages deployment remain unverified.
+
+## AA-03.3 mission presentation
+Creator feedback: the current app's brief local movement and frequent round updates do not look like a full mission. The update now presents one continuous fictional seven-chapter game, ground level through roof, 12 internal beats per chapter (84 total), starting Side A on ground level, with staged animated transitions and one final result. Basement remains viewable but not an objective. Camera follows chapters by default and can be disabled. This is NOT physical traversal, room clearing, tactical cover/concealment, or gunfire response. The previous cosmetic equipment cues remain. Test batch: 100 default seeded missions, 8,400 beat states, all reached the full duration and completed all seven abstract objectives. This indicates poor outcome diversity for the default preset, not realistic performance. Browser rendering and deployment remain unverified.
 
 ## Next work
 1. Inspect latest main and this file before coding. Do not make another disconnected prototype or discard existing features.
