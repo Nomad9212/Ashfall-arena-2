@@ -35,3 +35,7 @@ Hollow Residence now includes a rotatable exploded/compact eight-level Canvas pr
 ## AA-01.2 renderer
 
 `js/arena3d.js` is a dependency-free shared native WebGL renderer with perspective projection, depth-tested triangle meshes, an interactive telemetry overlay, orbit and zoom. Both Hollow Residence and the Faction Sandbox use it when available. The previous Canvas rendering remains a fallback. Geometry displays abstract status sectors and markers, not navigable rooms or tactical movement. No changes to existing game rules or save schemas. Mathematical projection and cube geometry checks passed; actual GPU rendering and mobile interactions require browser validation.
+
+## AA-01.3 Environment Foundry
+
+`environment-foundry.html` uses `js/environments.js` and the shared renderer to edit five built-in exterior templates. The standalone local library supports 50 configurations, validated JSON import/export, deterministic visual seeds, decorative facade materials and condition, and an abstract level register. The fallback is a static Canvas elevation preview. Existing scenarios and save keys remain unchanged. Environment configurations do not yet drive encounter simulations; exterior facade marks are nonfunctional decorative features. No room layouts, navigation geometry, or tactical placements are included.
