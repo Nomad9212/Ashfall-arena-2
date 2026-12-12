@@ -1,5 +1,5 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Hollow Residence | 3D Mission Playback</title><style>
-:root{color-scheme:dark}*{box-sizing:border-box}body{background:#08151e;color:#c9e8f5;font:15px/1.5 system-ui;margin:0}main{max-width:1100px;margin:auto;padding:16px}h1{font-size:clamp(24px,5vw,40px);line-height:1.12;margin:8px 0}h2{font-size:18px;margin:0 0 10px}small{color:#9eb5c4}a{color:#a4ddf7}section{background:#0c2230;border:1px solid #3d5b6b;border-radius:9px;padding:12px;margin:12px 0}button,select,input{font:inherit;background:#173747;border:1px solid #51798c;color:inherit;border-radius:6px;padding:8px;margin:3px}input{width:100px}button:disabled{opacity:.45}button{cursor:pointer}#play{background:#255948}#view{height:clamp(430px,72vh,820px);position:relative;overflow:hidden;border-radius:6px;background:#06111a;touch-action:none}#view:fullscreen{height:100vh;width:100vw}summary{cursor:pointer;font-weight:600;padding:6px}#groups .group{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:6px 0}#groups select{max-width:100%}#groups input{width:72px}#factionLegend{display:flex;flex-wrap:wrap;gap:5px 12px;padding:8px 0}#factionLegend span{font-size:12px}#view canvas{position:absolute;width:100%;height:100%;inset:0}.aa-overlay{touch-action:none}#fallback{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding:8px}.zone{padding:7px;background:#283a46;border:1px solid #66818d}.done{background:#174a43}.active{background:#654831}#status{font-weight:700}.line{display:flex;flex-wrap:wrap;align-items:center;gap:5px}.stats{display:flex;gap:12px;flex-wrap:wrap}.stat{min-width:120px;flex:1;padding:9px;background:#0a1924;border-radius:5px}.stat strong{font-size:22px;display:block}.tokens{display:flex;gap:3px;flex-wrap:wrap}.token{font:11px monospace;margin:1px;padding:5px}.bw{color:#72e5ca}.rd{color:#ffab89}.out{opacity:.45;text-decoration:line-through}#log{max-height:180px;overflow:auto}#log p{margin:5px 0}.legend{font-size:12px;color:#a3bbc8}.note{color:#a9c4d3;font-size:13px}.selected{outline:2px solid white}progress{width:100%;accent-color:#65d3b2}</style></head><body><main><a href="index.html">Arena home</a><header><small>ASHFALL ARENA // AA-02.8 · NON-CANON</small><h1>Hollow Residence · Faction Arena</h1><p>Original Hollow Residence model · eight levels · 47 sectors. Mix formations and observe a fictional arcade-style contest in 3D. Positions and visual effects are illustrative.</p></header><section><div class="line"><label>Seed <input id="seed" type="number" value="755" min="0" max="2147483647"></label><label>Speed <select id="speed"><option value="1300">1×</option><option value="650">2×</option><option value="325">4×</option></select></label></div><details id="setup"><summary>Scenario roster · configure factions</summary><p class="note">Choose formations for two opposing sides. Up to 120 total participants, including multiple groups per side. Press New mission to apply changes.</p><div class="line"><button id="presetClassic">Wardens vs raiders</button><button id="presetMixed">Mixed formations</button><button id="presetBeasts">Wardens vs creatures</button><button id="addGroup">Add group</button></div><div id="groups"></div><p id="rosterError" role="status"></p></details><div class="line"><button id="reset">New mission</button><button id="play">Play mission</button><button id="pause">Pause</button><button id="next">Step round</button><button id="export">Export</button></div><p id="status" aria-live="polite"></p><progress id="progress" max="8" value="0" aria-label="Abstract mission progress"></progress><div class="line"><label for="review">Review round</label><input id="review" type="range" min="0" max="0" value="0" style="width:min(55vw,330px)"><output id="reviewLabel">0 / 0</output><button id="live">Return to live</button></div></section><section><h2>Live observation</h2><div id="view"></div><div class="line"><button id="explode">Compact view</button><label>Floor <select id="floorFocus"><option value="-1">All levels</option></select></label><label><input id="cinema" type="checkbox" checked style="width:auto"> Cinematic camera</label><label><input id="trails" type="checkbox" checked style="width:auto"> Activity pulses</label><button id="full">Fullscreen</button></div><div class="line"><button id="orbitL">Rotate left</button><button id="orbitR">Rotate right</button><button id="top">Overhead</button><button id="cameraReset">Reset camera</button><label><input type="checkbox" id="labels" checked style="width:auto"> Labels</label></div><div id="factionLegend"></div><p class="legend">Solid labels = Side A · bracketed labels = Side B · Teal tiles = completed rune objectives · Amber = active objectives. Rings and sparks represent fantasy game effects, not weapon fire.</p><details><summary>Mission statistics</summary><div class="stats"><div class="stat"><small>SIDE A ACTIVE</small><strong id="a"></strong></div><div class="stat"><small>SIDE B ACTIVE</small><strong id="b"></strong></div><div class="stat"><small>RUNE SEALS RESTORED</small><strong id="p"></strong></div></div></details></section><section><details><summary>Individual transponders</summary><div id="tokens" class="tokens"></div><p id="detail">Select a transponder.</p><div id="agentHistory"></div></details></section><section><details><summary>Mission journal</summary><div id="log"></div></details></section><p class="note">AA-02.8 retains the original eight-level, 47-sector register geometry and supports mixed rosters from the existing force register. The unchanged AA-02.6 game uses individual fictional rune challenges, recovery and personal resolve. Seal scoring is a board-game mechanic. Display slot changes are illustrative, not navigation, line of sight, weapon targeting or real-world tactics.</p></main><script>
+:root{color-scheme:dark}*{box-sizing:border-box}body{background:#08151e;color:#c9e8f5;font:15px/1.5 system-ui;margin:0}main{max-width:1100px;margin:auto;padding:16px}h1{font-size:clamp(24px,5vw,40px);line-height:1.12;margin:8px 0}h2{font-size:18px;margin:0 0 10px}small{color:#9eb5c4}a{color:#a4ddf7}section{background:#0c2230;border:1px solid #3d5b6b;border-radius:9px;padding:12px;margin:12px 0}button,select,input{font:inherit;background:#173747;border:1px solid #51798c;color:inherit;border-radius:6px;padding:8px;margin:3px}input{width:100px}button:disabled{opacity:.45}button{cursor:pointer}#play{background:#255948}#view{height:clamp(430px,72vh,820px);position:relative;overflow:hidden;border-radius:6px;background:#06111a;touch-action:none}#view:fullscreen{height:100vh;width:100vw}summary{cursor:pointer;font-weight:600;padding:6px}#groups .group{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:6px 0}#groups select{max-width:100%}#groups input{width:72px}#factionLegend{display:flex;flex-wrap:wrap;gap:5px 12px;padding:8px 0}#factionLegend span{font-size:12px}#view canvas{position:absolute;width:100%;height:100%;inset:0}.aa-overlay{touch-action:none}#fallback{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding:8px}.zone{padding:7px;background:#283a46;border:1px solid #66818d}.done{background:#174a43}.active{background:#654831}#status{font-weight:700}.line{display:flex;flex-wrap:wrap;align-items:center;gap:5px}.stats{display:flex;gap:12px;flex-wrap:wrap}.stat{min-width:120px;flex:1;padding:9px;background:#0a1924;border-radius:5px}.stat strong{font-size:22px;display:block}.tokens{display:flex;gap:3px;flex-wrap:wrap}.token{font:11px monospace;margin:1px;padding:5px}.bw{color:#72e5ca}.rd{color:#ffab89}.out{opacity:.45;text-decoration:line-through}#log{max-height:180px;overflow:auto}#log p{margin:5px 0}.legend{font-size:12px;color:#a3bbc8}.note{color:#a9c4d3;font-size:13px}.selected{outline:2px solid white}progress{width:100%;accent-color:#65d3b2}</style></head><body><main><a href="index.html">Arena home</a><header><small>ASHFALL ARENA // AA-02.9 · NON-CANON</small><h1>Hollow Residence · Faction Arena</h1><p>Hollow Residence · eight levels · 47 sectors · modular ruined-building diorama. Mix formations and watch a fictional arcade contest with optional miniature figures.</p></header><section><div class="line"><label>Seed <input id="seed" type="number" value="755" min="0" max="2147483647"></label><label>Speed <select id="speed"><option value="1300">1×</option><option value="650">2×</option><option value="325">4×</option></select></label></div><details id="setup"><summary>Scenario roster · configure factions</summary><p class="note">Choose formations for two opposing sides. Up to 120 total participants, including multiple groups per side. Press New mission to apply changes.</p><div class="line"><button id="presetClassic">Wardens vs raiders</button><button id="presetMixed">Mixed formations</button><button id="presetBeasts">Wardens vs creatures</button><button id="addGroup">Add group</button></div><div id="groups"></div><p id="rosterError" role="status"></p></details><div class="line"><button id="reset">New mission</button><button id="play">Play mission</button><button id="pause">Pause</button><button id="next">Step round</button><button id="export">Export</button></div><p id="status" aria-live="polite"></p><progress id="progress" max="8" value="0" aria-label="Abstract mission progress"></progress><div class="line"><label for="review">Review round</label><input id="review" type="range" min="0" max="0" value="0" style="width:min(55vw,330px)"><output id="reviewLabel">0 / 0</output><button id="live">Return to live</button></div></section><section><h2>Live observation</h2><div id="view"></div><div class="line"><button id="explode">Compact view</button><label>Floor <select id="floorFocus"><option value="-1">All levels</option></select></label><label><input id="cinema" type="checkbox" checked style="width:auto"> Cinematic camera</label><label><input id="trails" type="checkbox" checked style="width:auto"> Activity pulses</label><button id="full">Fullscreen</button></div><div class="line"><label>Environment <select id="artDetail"><option value="diorama">Detailed diorama</option><option value="register">Classic register</option></select></label><label>Condition <select id="artCondition"><option value="weathered">Weathered</option><option value="ruined">Ruined</option></select></label><label><input id="figures" type="checkbox" checked style="width:auto"> Miniature figures</label></div><div class="line"><button id="orbitL">Rotate left</button><button id="orbitR">Rotate right</button><button id="top">Overhead</button><button id="cameraReset">Reset camera</button><label><input type="checkbox" id="labels" checked style="width:auto"> Labels</label></div><div id="factionLegend"></div><p class="legend">Solid labels = Side A · bracketed labels = Side B · Teal tiles = completed rune objectives · Amber = active objectives. Rings and sparks represent fantasy game effects, not weapon fire.</p><details><summary>Mission statistics</summary><div class="stats"><div class="stat"><small>SIDE A ACTIVE</small><strong id="a"></strong></div><div class="stat"><small>SIDE B ACTIVE</small><strong id="b"></strong></div><div class="stat"><small>RUNE SEALS RESTORED</small><strong id="p"></strong></div></div></details></section><section><details><summary>Individual transponders</summary><div id="tokens" class="tokens"></div><p id="detail">Select a transponder.</p><div id="agentHistory"></div></details></section><section><details><summary>Mission journal</summary><div id="log"></div></details></section><p class="note">AA-02.9 retains the original register and adds reusable decorative geometry, miniature figures and two damage appearances. Art is independent of simulation outcomes; fixtures are colored meshes, not dynamic lights. The unchanged AA-02.6 game uses individual fictional rune challenges, recovery and personal resolve. Seal scoring is a board-game mechanic. Display slot changes are illustrative, not navigation, line of sight, weapon targeting or real-world tactics.</p></main><script>
 /* AA-01.2: shared dependency-free WebGL status viewer. */
 (function(root){
 'use strict';
@@ -71,13 +71,79 @@ const levelNames=['BASEMENT','LEVEL 01','LEVEL 02','LEVEL 03','LEVEL 04','LEVEL 
 function buildingScene(v,floor,explode){const levels=Array.from({length:8},(_,f)=>({f,z:f*(explode?2.55:1.45),zones:v.zones.filter(z=>z.floor===f)}));const tiles=levels.flatMap(l=>l.zones.map((z,i)=>({zone:z,f:l.f,x:(i%4-1.5)*2.5,y:(Math.floor(i/4)-.5)*2.6,z:l.z,people:v.people.filter(p=>p.location===z.id)})));return {levels,tiles,support:v.people.filter(p=>!v.zones.some(z=>z.id===p.location)),floor}}
 const residenceZones=Array.from({length:8},(_,floor)=>Array.from({length:floor===0?3:floor===7?2:7},(_,i)=>({id:floor+'-'+i,floor,label:floor===0?'Utility sector '+(i+1):floor===7?'Roof sector '+(i+1):i===6?'Communal sector':'Residence '+floor+String.fromCharCode(65+i)}))).flat();
 function structure(explode=true){return buildingScene({zones:residenceZones,people:[]},-1,explode)}
+
+/* Modular decorative diorama assets. No collision, navigation, cover or visibility properties. */
+function makeDiorama(g,options={}){
+ const {focus=-1,detail='diorama',condition='weathered',seed=755}=options;
+ const boxes=[];let random=seed>>>0;
+ const rnd=()=>{random=(Math.imul(random,1664525)+1013904223)>>>0;return random/4294967296};
+ const box=(x,y,z,w,d,h,color)=>boxes.push({center:[x,y,z],size:[w,d,h],color});
+ if(detail==='register')return boxes;
+ const ruin=condition==='ruined',stone=ruin?'#5c6263':'#727875',dark='#38464c',wood='#715d4e',iron='#4c555a',amber='#bd9555';
+ for(const l of g.levels){
+  if(focus!==-1&&l.f!==focus)continue;
+  const z=l.z;
+  // Low decorative masonry fragments and exposed structural columns.
+  for(const x of [-4.95,4.95]){
+   box(x,-2.82,z+.43,.31,.34,.78,stone);
+   box(x,2.82,z+.32,.31,.34,.56,dark);
+  }
+  for(let j=0;j<5;j++){
+   const x=-4.2+j*2.1;
+   box(x,-2.96,z+.22,1.88,.22,.34,stone);
+   if(!ruin||rnd()>.42){
+    box(x-.79,-2.96,z+.63,.16,.23,.48,stone);
+    box(x+.79,-2.96,z+.63,.16,.23,.48,stone);
+    box(x,-2.96,z+.91,1.75,.24,.12,iron);
+    box(x,-2.93,z+.46,1.43,.04,.08,iron);
+   }
+  }
+  // Decorative concrete lip and metal beams keep the original slab dimensions.
+  box(0,3.02,z-.02,10.45,.15,.18,dark);
+  box(0,-3.02,z-.02,10.45,.15,.18,dark);
+  for(const t of g.tiles.filter(t=>t.f===l.f)){
+   const x=t.x,y=t.y;
+   const kind=Math.floor(rnd()*3);
+   // Small stylized furniture and debris, deliberately not a realistic floor plan.
+   if(focus!==-1||kind===0){
+    if(kind===0){
+     box(x-.72,y+.61,z+.24,.55,.32,.28,wood);
+     box(x-.72,y+.61,z+.41,.64,.39,.08,'#8e7860');
+    }else if(kind===1){
+     box(x+.68,y+.64,z+.24,.48,.37,.28,iron);
+     box(x+.68,y+.64,z+.42,.49,.38,.08,'#77858a');
+    }else{
+     box(x-.64,y+.63,z+.22,.70,.35,.22,wood);
+     box(x-.64,y+.63,z+.37,.66,.32,.09,'#a0a092');
+    }
+   }else{
+    box(x+.69,y+.65,z+.20,.33,.27,.19,kind===1?wood:iron);
+   }
+   if(ruin||rnd()>.72){
+    box(x+.77,y-.75,z+.15,.21+rnd()*.18,.23,.12,stone);
+    if(ruin)box(x-.77,y-.67,z+.14,.28,.18,.10,dark);
+   }
+   // Rune fixture is a colored decorative mesh, not a light source.
+   if((l.f+Number(t.zone.id.split('-')[1]))%3===0)box(x,y+.91,z+.21,.19,.12,.13,amber);
+  }
+ }
+ return boxes;
+}
+function miniFigure(p,color,withdrawn=false){
+ const [x,y,z]=p;
+ return withdrawn?[]:[
+  {center:[x,y,z-.22],size:[.20,.16,.29],color},
+  {center:[x,y,z-.025],size:[.15,.15,.14],color:'#a8b4b9'}
+ ];
+}
+
 function markerPos(m,s,explode=true){
  const g=structure(explode),idx=s.members.filter(x=>x.side===m.side).findIndex(x=>x.id===m.id);
  if(m.state==='Withdrawn'||(!s.round&&m.side==='A'))return [-4.65+(idx%12)*.83,4.8+Math.floor(idx/12)*.35,.1];
  const tiles=g.tiles.filter(t=>t.f===m.seal),t=tiles[idx%tiles.length];
  return [t.x+(m.side==='A'?-.48:.48)+(Math.floor(idx/tiles.length)%3-1)*.19,t.y+((idx%3)-1)*.35,t.z+.58];
 }
-const $=id=>document.getElementById(id);let s=null,timer=null,renderer=null,selected=null,animation=0,positions=new Map(),targets=new Map(),started=0,liveState=null,history=[],reviewing=false,exploded=true,focus=-1,autoCamera=true,pulses=true;
+const $=id=>document.getElementById(id);let s=null,timer=null,renderer=null,selected=null,animation=0,positions=new Map(),targets=new Map(),started=0,liveState=null,history=[],reviewing=false,exploded=true,focus=-1,autoCamera=true,pulses=true,artDetail='diorama',artCondition='weathered',showFigures=true,artCache={key:'',boxes:[]};
 function snapshot(v){return JSON.parse(JSON.stringify(v))}
 function activity(m){const colors={'Rune challenge':'#c49bff','Restore':'#79b9f1','Steady':'#e3b86a','Withdrawn':'#667985'};return {label:m.action,color:colors[m.action]}}
 function world(p){return [p[0],p[2],p[1]]}
@@ -85,12 +151,13 @@ function viewedPrevious(m){return history[s.round-1]?.members.find(x=>x.id===m.i
 function reviewRound(n){if(!Number.isInteger(n)||n<0||n>=history.length)return false;stop();reviewing=n!==liveState.round;s=reviewing?snapshot(history[n]):liveState;draw();return true}
 function result(){return s.finished?s.result:s.round?'Rune seals contested':'Scenario ready'}
 function scene(t){
- const g=structure(exploded),boxes=[],labels=[],markers=[];
+ const g=structure(exploded),labels=[],markers=[];
+ const key=[s.seed,exploded,focus,artDetail,artCondition].join(':');if(artCache.key!==key)artCache={key,boxes:makeDiorama(g,{focus,detail:artDetail,condition:artCondition,seed:s.seed})};const boxes=artCache.boxes.slice();
  for(const l of g.levels){if(focus!==-1&&l.f!==focus)continue;boxes.push({center:[0,0,l.z-.16],size:[10.7,6.2,.32],color:'#1b384b'});labels.push({p:[5.7,-3.1,l.z],text:levelNames[l.f],color:'#9bc9da'})}
  for(const tile of g.tiles){if(focus!==-1&&tile.f!==focus)continue;const seal=s.seals[tile.f];boxes.push({center:[tile.x,tile.y,tile.z+.08],size:[2.24,2.12,.16],color:seal.secured?'#286253':seal.charge>0?'#795638':'#283e4d'});if(focus!==-1)labels.push({p:[tile.x-.6,tile.y+.05,tile.z+.24],text:tile.zone.label.replace('Residence ','').replace(' sector','')})}
  if(focus===-1){boxes.push({center:[0,4.8,-.35],size:[10.7,2.1,.22],color:'#24506a'});labels.push({p:[-5.2,5.9,-.2],text:'STATUS REGISTER'})}
- for(const m of s.members){if(focus!==-1&&(m.seal!==focus||m.state==='Withdrawn'||(!s.round&&m.side==='A')))continue;const a=positions.get(m.id)||markerPos(m,s,exploded),b=targets.get(m.id)||a,p=a.map((v,i)=>v+(b[i]-v)*t),out=m.state==='Withdrawn';markers.push({id:m.id,p,color:out?'#667985':factionColors[m.profile],text:markerLabel(m),selected:selected===m.id,activityColor:pulses&&!out?activity(m).color:undefined,pulse:pulses&&!out&&!!viewedPrevious(m),spark:pulses&&!out&&m.action==='Rune challenge',phase:t})}
- return {title:'HOLLOW RESIDENCE // ORIGINAL STRUCTURE REGISTER',center:focus<0?g.levels.at(-1).z/2:g.levels[focus].z,radius:focus<0?(exploded?13:10):7,boxes,labels,markers};
+ for(const m of s.members){if(focus!==-1&&(m.seal!==focus||m.state==='Withdrawn'||(!s.round&&m.side==='A')))continue;const a=positions.get(m.id)||markerPos(m,s,exploded),b=targets.get(m.id)||a,p=a.map((v,i)=>v+(b[i]-v)*t),out=m.state==='Withdrawn';if(showFigures&&artDetail==='diorama')boxes.push(...miniFigure(p,factionColors[m.profile],out));markers.push({id:m.id,p,color:out?'#667985':factionColors[m.profile],text:markerLabel(m),selected:selected===m.id,activityColor:pulses&&!out?activity(m).color:undefined,pulse:pulses&&!out&&!!viewedPrevious(m),spark:pulses&&!out&&m.action==='Rune challenge',phase:t})}
+ return {title:'HOLLOW RESIDENCE // MODULAR DIORAMA',center:focus<0?g.levels.at(-1).z/2:g.levels[focus].z,radius:focus<0?(exploded?13:10):7,boxes,labels,markers};
 }
 function frame(now){if(!renderer)return;const duration=Math.min(850,Number($('speed').value)*.82),t=Math.min(1,(now-started)/duration);renderer.setScene(scene(t*t*(3-2*t)));if(t<1)animation=requestAnimationFrame(frame);else{positions=new Map(targets);animation=0}}
 function visualize(animated){if(!renderer){const host=$('view');host.replaceChildren();const g=document.createElement('div');g.id='fallback';for(let i=0;i<8;i++){const d=document.createElement('div');d.className='zone '+(s.seals[i].secured?'done':s.seals[i].charge>0?'active':'');d.textContent='Seal '+(i+1)+' · '+s.seals[i].charge+'%';g.append(d)}host.append(g);return}if(animation){cancelAnimationFrame(animation);animation=0}targets=new Map(s.members.map(m=>[m.id,markerPos(m,s,exploded)]));if(!animated){positions=new Map(targets);renderer.setScene(scene(1));return}started=performance.now();animation=requestAnimationFrame(frame)}
@@ -107,6 +174,9 @@ function reset(){const seed=Number($('seed').value);if(!$('seed').value||!Number
 $('presetClassic').onclick=()=>preset('classic');$('presetMixed').onclick=()=>preset('mixed');$('presetBeasts').onclick=()=>preset('beasts');$('addGroup').onclick=()=>{if(groups.length<20){groups.push({side:'A',profile:'aux',count:4});renderGroups()}};renderGroups();
 try{renderer=Ashfall3D.create($('view'),{onSelect:id=>{selected=id;draw()},onFailure:()=>{renderer=null;draw()}})}catch{renderer=null}
 for(let i=0;i<8;i++){const o=document.createElement('option');o.value=i;o.textContent=levelNames[i];$('floorFocus').append(o)}
+$('artDetail').onchange=()=>{artDetail=$('artDetail').value;draw()};
+$('artCondition').onchange=()=>{artCondition=$('artCondition').value;draw()};
+$('figures').onchange=()=>{showFigures=$('figures').checked;draw()};
 $('floorFocus').onchange=()=>{focus=Number($('floorFocus').value);draw()};
 $('explode').onclick=()=>{exploded=!exploded;$('explode').textContent=exploded?'Compact view':'Exploded view';draw()};
 $('cinema').onchange=()=>{autoCamera=$('cinema').checked};
