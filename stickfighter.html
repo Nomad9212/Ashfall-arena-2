@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ashfall Arena | Stickfighter</title>
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;background:#0b1018;color:#e2e7ed;font:14px system-ui,sans-serif}main{max-width:1100px;margin:auto;padding:16px}a{color:#9ed9d5}h1{margin:5px 0;font-size:clamp(24px,5vw,38px)}small,p{color:#aebdca}button,select,input{font:inherit;background:#1e2b39;color:#eef5f7;border:1px solid #546479;border-radius:6px;padding:10px}button{cursor:pointer}button:disabled{opacity:.4}#play{background:#235f53}header{margin-bottom:14px}.bar,.controls{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.bar{justify-content:space-between}.controls{margin:10px 0}.stage{position:relative;border:1px solid #475464;border-radius:10px;overflow:hidden;background:#121c25}.stage:fullscreen{display:grid;place-items:center;background:#0b1018}canvas{width:100%;display:block;aspect-ratio:16/9;max-height:100vh;object-fit:contain}.fighters{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:12px 0}.fighter{background:#182331;border-radius:8px;padding:12px}.hp{height:11px;background:#3a4653;border-radius:3px;overflow:hidden;margin:8px 0}.hp>div{height:100%;width:100%;background:#79d7c8;transition:width .08s linear}#hpB{background:#e9a37f}.fighter strong{display:block}.fighter span{font:12px monospace;color:#c5d3d9}#status{font-weight:bold;color:#e8e2cb}#log{height:120px;overflow:auto;padding:10px;background:#121d28;border:1px solid #374657;border-radius:6px;font:12px monospace;white-space:pre-wrap}label{font-size:13px}input{width:105px}.hint{font-size:12px}details{margin:12px 0}summary{cursor:pointer}
+</style></head><body><main><header><a href="index.html">Arena home</a><small> / AA-F01 · NON-CANON ARCADE PROTOTYPE</small><h1>Stickfighter Arena</h1><p>Two independent fighters. Real-time animated arcade duels. One match ends when a fighter runs out of health or the clock expires.</p></header>
+<div class="controls"><label>Seed <input id="seed" type="number" min="0" max="2147483647" value="755"></label><label>Teal <select id="styleA"><option>Balanced</option><option>Energetic</option><option>Patient</option></select></label><label>Amber <select id="styleB"><option>Balanced</option><option>Energetic</option><option>Patient</option></select></label><label>Speed <select id="speed"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select></label></div>
+<div class="fighters"><div class="fighter"><strong>TEAL // WARDEN</strong><div class="hp"><div id="hpA"></div></div><span id="aInfo"></span></div><div class="fighter"><strong>AMBER // CHALLENGER</strong><div class="hp"><div id="hpB"></div></div><span id="bInfo"></span></div></div>
+<div class="stage" id="stage"><canvas id="arena" width="960" height="540" aria-label="Two animated stick figures in a fictional arena"></canvas></div>
+<div class="bar"><p id="status" role="status"></p><span id="clock"></span></div>
+<div class="controls"><button id="play">Play match</button><button id="pause">Pause</button><button id="reset">New match</button><button id="random">New seed</button><button id="full">Fullscreen</button><button id="export">Export result</button></div>
+<details><summary>Match event journal</summary><div id="log"></div></details><p class="hint">Fictional arcade mechanics: stylized energy bursts, game hitboxes, health, knockback and animation. No real-world weapon behavior or fighting instruction. Graphics and outcomes are non-canon.</p></main>
+<script>
+/* PURE ENGINE START */
+const DT=1/60, WIDTH=960, FLOOR=420, LIMIT=45;
+const styles={Balanced:{pace:128,recovery:.58,wait:.44},Energetic:{pace:148,recovery:.52,wait:.34},Patient:{pace:110,recovery:.70,wait:.52}};
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+function rand(s){s.rng=(Math.imul(s.rng,1664525)+1013904223)>>>0;return s.rng/4294967296}
+function fighter(id,x,style){return {id,x,y:0,vx:0,vy:0,hp:100,style,phase:'Ready',timer:0,attackHit:false,face:id==='A'?1:-1,flash:0,walk:0,hits:0,bursts:0,energy:100}}
+function make(seed=755,a='Balanced',b='Balanced'){return {seed,rng:seed>>>0,tick:0,time:0,fighters:[fighter('A',245,a),fighter('B',715,b)],events:[],particles:[],finished:false,winner:null}}
+function event(s,text){s.events.push({time:+s.time.toFixed(2),text});}
+function sparks(s,x,y,color,count){for(let i=0;i<count;i++){const angle=rand(s)*Math.PI*2,speed=35+rand(s)*180;s.particles.push({x,y,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,life:.35+rand(s)*.3,color})}}
+function step(s){
+ if(s.finished)return false;
+ s.tick++;s.time=s.tick*DT;
+ for(const p of s.particles){p.x+=p.vx*DT;p.y+=p.vy*DT;p.vy+=220*DT;p.life-=DT} s.particles=s.particles.filter(p=>p.life>0).slice(-220);
+ const [a,b]=s.fighters, pending=[];
+ for(const [m,o] of [[a,b],[b,a]]){
+  if(m.hp<=0){m.phase='Down';continue}
+  const cfg=styles[m.style];m.flash=Math.max(0,m.flash-DT);m.timer=Math.max(0,m.timer-DT);
+  m.face=o.x>=m.x?1:-1;m.energy=Math.min(100,m.energy+17*DT);
+  if(m.phase==='Hit'){m.vx*=Math.pow(.018,DT);if(m.timer===0)m.phase='Ready'}
+  else if(m.phase==='Burst'){
+   m.vx=0;
+   if(!m.attackHit&&m.timer<=.14){m.attackHit=true;m.bursts++;sparks(s,m.x+m.face*38,FLOOR-62-m.y,m.id==='A'?'#79e1d5':'#ffb48a',10);
+    if(Math.abs(o.x-m.x)<100&&Math.abs(o.y-m.y)<70&&o.hp>0)pending.push({source:m,target:o,damage:7+Math.floor(rand(s)*9),push:m.face*150});}
+   if(m.timer===0){m.phase='Recover';m.timer=cfg.recovery+rand(s)*.23}
+  }else if(m.phase==='Recover'){m.vx=0;if(m.timer===0)m.phase='Ready'}
+  else if(m.phase==='Hop'){m.vx=m.face*cfg.pace*.55;if(m.y<=0&&m.vy<=0){m.phase='Ready';m.vx=0}}
+  else{
+   const gap=Math.abs(o.x-m.x);
+   if(gap>77){m.phase='Walking';m.vx=m.face*cfg.pace}
+   else if(m.energy>=20&&m.timer===0){m.phase='Burst';m.timer=.34+rand(s)*.10;m.attackHit=false;m.vx=0;m.energy-=20}
+   else{m.phase='Ready';m.vx=0;if(m.timer===0&&rand(s)<.012){m.phase='Hop';m.vy=190;m.y=.01}}
+  }
+  m.x=clamp(m.x+m.vx*DT,48,WIDTH-48);
+  if(m.y>0||m.vy>0){m.y+=m.vy*DT;m.vy-=670*DT;if(m.y<=0){m.y=0;m.vy=0}}
+  m.walk+=Math.abs(m.vx)*DT*.075;
+ }
+ if(Math.abs(a.x-b.x)<42&&a.hp>0&&b.hp>0){const side=a.x<=b.x?1:-1,over=(42-Math.abs(a.x-b.x))/2;a.x=clamp(a.x-over*side,48,WIDTH-48);b.x=clamp(b.x+over*side,48,WIDTH-48)}
+ for(const h of pending){h.target.hp=Math.max(0,h.target.hp-h.damage);h.target.flash=.2;h.target.phase='Hit';h.target.timer=.24;h.target.vx=h.push;h.source.hits++;sparks(s,h.target.x,FLOOR-59-h.target.y,'#f7d09a',16);event(s,h.source.id+' lands an arcade burst ('+h.damage+' HP)')}
+ if(a.hp<=0||b.hp<=0||s.time>=LIMIT){s.finished=true;s.winner=a.hp===b.hp?'Draw':a.hp>b.hp?'A':'B';for(const m of s.fighters){m.phase=m.hp<=0?'Down':s.winner===m.id?'Victory':'Rest';m.vx=0}event(s,s.winner==='Draw'?'Draw':s.winner+' wins')}
+ return true;
+}
+/* PURE ENGINE END */
+const $=id=>document.getElementById(id),cv=$('arena'),ctx=cv.getContext('2d');let state=make(),running=false,last=0,acc=0,paintTime=0,logCount=-1;
+function line(x1,y1,x2,y2,color,width=7){ctx.strokeStyle=color;ctx.lineWidth=width;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke()}
+function circle(x,y,r,color){ctx.fillStyle=color;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill()}
+function renderFighter(m){
+ const col=m.id==='A'?'#73d8c9':'#efaa85',x=m.x,y=FLOOR-m.y,phase=m.walk,walking=m.phase==='Walking'||m.phase==='Hop',stride=walking?Math.sin(phase)*14:0,stretch=m.phase==='Burst'?Math.sin(Math.min(1,m.timer/.42)*Math.PI)*25:0;
+ ctx.save();ctx.globalAlpha=.34;ctx.fillStyle='#05090e';ctx.beginPath();ctx.ellipse(x,FLOOR+4,30,8,0,0,Math.PI*2);ctx.fill();ctx.restore();
+ ctx.save();ctx.translate(x,y);
+ if(m.phase==='Down'){ctx.translate(0,-5);ctx.rotate(m.face*Math.PI/2);ctx.translate(0,38)}
+ else if(m.phase==='Hit')ctx.rotate(-m.face*.12);
+ const ink=m.flash>0?'#fff2d6':col;
+ line(0,-62,0,-31,ink,9);line(0,-31,-12-stride,-2,ink,7);line(0,-31,12+stride,-2,ink,7);
+ line(0,-58,m.face*(19+stretch),-47-stretch*.35,ink,7);line(0,-57,-m.face*17,-45+stride*.28,ink,7);
+ circle(0,-77,13,ink);line(m.face*4,-78,m.face*10,-78,'#16242c',3);
+ if(m.phase==='Burst'){ctx.strokeStyle=col;ctx.globalAlpha=.55;ctx.lineWidth=3;ctx.beginPath();ctx.arc(m.face*23,-53,19+stretch,-.9,.9);ctx.stroke()}
+ ctx.restore();
+ ctx.fillStyle=col;ctx.font='bold 12px monospace';ctx.textAlign='center';ctx.fillText(m.id==='A'?'WARDEN':'CHALLENGER',x,y-105);ctx.fillStyle='#bbc5ce';ctx.font='11px monospace';ctx.fillText(m.phase.toUpperCase(),x,y-91)
+}
+function draw(now=0){
+ const grad=ctx.createLinearGradient(0,0,0,540);grad.addColorStop(0,'#111b28');grad.addColorStop(1,'#28313a');ctx.fillStyle=grad;ctx.fillRect(0,0,960,540);
+ ctx.fillStyle='#18232e';for(let i=0;i<9;i++)ctx.fillRect(i*120+15,72+(i%3)*16,85,302);
+ ctx.strokeStyle='#354451';ctx.lineWidth=1;for(let i=0;i<10;i++){ctx.beginPath();ctx.moveTo(i*107,120);ctx.lineTo(i*107,420);ctx.stroke()}
+ ctx.fillStyle='#303942';ctx.fillRect(0,FLOOR+2,960,118);ctx.fillStyle='#8b9a9d';ctx.fillRect(0,FLOOR,960,3);
+ ctx.strokeStyle='#45515b';for(let i=0;i<12;i++){ctx.beginPath();ctx.moveTo(i*90,FLOOR+4);ctx.lineTo(i*90-40,540);ctx.stroke()}
+ ctx.fillStyle='#b1c4c7';ctx.font='13px monospace';ctx.textAlign='left';ctx.fillText('ASHFALL // STICKFIGHTER TEST CHAMBER',18,28);ctx.textAlign='right';ctx.fillText('SEED '+state.seed,942,28);
+ for(const p of state.particles){ctx.globalAlpha=clamp(p.life*3,0,1);circle(p.x,p.y,2.5,p.color)}ctx.globalAlpha=1;
+ for(const m of state.fighters)renderFighter(m);
+ if(state.finished){ctx.fillStyle='#091017c9';ctx.fillRect(0,155,960,92);ctx.textAlign='center';ctx.fillStyle='#f5e6cd';ctx.font='bold 34px system-ui';ctx.fillText(state.winner==='Draw'?'DRAW':state.winner==='A'?'WARDEN WINS':'CHALLENGER WINS',480,210)}
+}
+function ui(){const [a,b]=state.fighters;$('hpA').style.width=a.hp+'%';$('hpB').style.width=b.hp+'%';$('aInfo').textContent=a.hp+' HP · '+a.hits+' hits · '+a.phase;$('bInfo').textContent=b.hp+' HP · '+b.hits+' hits · '+b.phase;$('clock').textContent=state.time.toFixed(1)+' / '+LIMIT+' s';$('status').textContent=state.finished?(state.winner==='Draw'?'Match drawn':(state.winner==='A'?'Warden':'Challenger')+' wins'):running?'MATCH LIVE':'PAUSED / READY';$('play').disabled=running||state.finished;$('pause').disabled=!running;if(logCount!==state.events.length){$('log').textContent=state.events.slice(-50).reverse().map(e=>e.time.toFixed(2)+'s · '+e.text).join('\n');logCount=state.events.length}}
+function loop(now){const delta=last?Math.min(.1,(now-last)/1000):0;last=now;if(running){acc+=delta*Number($('speed').value);let count=0;while(acc>=DT&&count++<24&&!state.finished){step(state);acc-=DT}if(state.finished){running=false;acc=0}}draw(now);if(now-paintTime>90){ui();paintTime=now}requestAnimationFrame(loop)}
+function reset(){const n=Number($('seed').value);if(!Number.isInteger(n)||n<0||n>2147483647){$('status').textContent='Enter a valid seed.';return}running=false;acc=0;state=make(n,$('styleA').value,$('styleB').value);logCount=-1;ui();draw()}
+$('play').onclick=()=>{if(!state.finished){running=true;ui()}};$('pause').onclick=()=>{running=false;ui()};$('reset').onclick=reset;$('random').onclick=()=>{$('seed').value=Math.floor(Math.random()*2147483647);reset()};$('full').onclick=()=>{if(document.fullscreenElement)document.exitFullscreen?.();else if($('stage').requestFullscreen)$('stage').requestFullscreen().catch(()=>{});else $('status').textContent='Fullscreen unavailable; rotate device.'};$('export').onclick=()=>{const url=URL.createObjectURL(new Blob([JSON.stringify({canon:false,mode:'stickfighter-arcade',state},null,2)],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download='ashfall-stickfighter-match.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};document.addEventListener('visibilitychange',()=>{if(document.hidden){running=false;ui()}});reset();requestAnimationFrame(loop);
+</script></body></html>
