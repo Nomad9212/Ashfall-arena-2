@@ -1,0 +1,29 @@
+# Ashfall Arena 2
+
+Standalone browser-based Ashfall simulation workspace, migrated from the public Ashfall-codex RT-09.6 baseline.
+
+## Run
+
+Serve the repository root using a static HTTP server, or enable GitHub Pages from main / (root). Open index.html. No build step or API token required.
+
+## Modules
+
+- index.html — independent launch menu.
+- warden-sandbox.html — existing 20-profile abstract contest sandbox and rotatable projected 3D transponder display.
+- warden-interior.html — Hollow Residence observer scenario with 12 personnel and 47 abstract sectors.
+- warden-cartography.html — existing regional simulation, observer scenarios, geography, incident reporting, response register and readiness.
+- data/force-profiles.json — extracted reference copy of the approved simulation stats (11 friendly, 9 hostile). Current HTML engines still embed the same values; the JSON is a reference, not a runtime dependency.
+
+## Provenance
+
+Source: public Nomad9212/Ashfall-codex files only.
+
+- warden-sandbox.html: 3aefbef322516384340c9981b8f01aac22f8a703
+- warden-interior.html: a3b86e37b1343d6f65a18c9fd1eb70c6df72d09c
+- warden-cartography.html: 0b4583a2b12a52dd76d40e541330b1a25ff899c2
+
+Migration changes: new landing page, navigation links, isolated localStorage keys, exported profile reference, and this README. No new combat behavior or physical navigation model. Existing source repository and private Master Archive remain untouched. Old browser save data is not copied; export existing reports from the old pages if needed. All scenario outputs remain non-canon; simulation ratings are fictional game values.
+
+## Current limitations
+
+The sandbox uses a Canvas-projected abstract status display, not a physical 3D battlefield. Hollow Residence uses abstract sector tiles. Separate runtime modules, a shared data loader and a new 3D renderer are future development tasks. Mobile behavior and Pages deployment require verification.
