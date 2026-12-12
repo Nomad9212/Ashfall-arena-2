@@ -1,0 +1,319 @@
+{
+  "schemaVersion": 1,
+  "classification": "Approved simulation reference ratings; not canonical encounter outcomes",
+  "source": "RT-09.3 public force register",
+  "statLabels": [
+    "Power",
+    "Protection",
+    "Mobility",
+    "Endurance",
+    "Awareness",
+    "Discipline",
+    "Recovery",
+    "Specialization"
+  ],
+  "forceProfiles": {
+    "aux": {
+      "id": "aux",
+      "name": "Conventional Auxiliary",
+      "element": "8–12",
+      "stats": [
+        40,
+        45,
+        50,
+        55,
+        45,
+        60,
+        35,
+        55
+      ],
+      "side": "friendly"
+    },
+    "warden": {
+      "id": "warden",
+      "name": "Regular Black Warden",
+      "element": "12",
+      "stats": [
+        80,
+        80,
+        75,
+        85,
+        75,
+        90,
+        75,
+        80
+      ],
+      "side": "friendly"
+    },
+    "sac": {
+      "id": "sac",
+      "name": "Special Activities Company",
+      "element": "4–6",
+      "stats": [
+        94,
+        87,
+        88,
+        93,
+        94,
+        96,
+        80,
+        97
+      ],
+      "side": "friendly"
+    },
+    "storm": {
+      "id": "storm",
+      "name": "Storm Riders",
+      "element": "6",
+      "stats": [
+        96,
+        89,
+        96,
+        92,
+        92,
+        97,
+        82,
+        98
+      ],
+      "side": "friendly"
+    },
+    "spears": {
+      "id": "spears",
+      "name": "Black Spears",
+      "element": "6–12",
+      "stats": [
+        87,
+        94,
+        65,
+        91,
+        78,
+        95,
+        76,
+        98
+      ],
+      "side": "friendly"
+    },
+    "wraith": {
+      "id": "wraith",
+      "name": "Wraith Company",
+      "element": "4–6",
+      "stats": [
+        85,
+        75,
+        88,
+        85,
+        94,
+        94,
+        72,
+        95
+      ],
+      "side": "friendly"
+    },
+    "hammer": {
+      "id": "hammer",
+      "name": "Hammer Company",
+      "element": "12–20",
+      "stats": [
+        94,
+        95,
+        55,
+        84,
+        70,
+        91,
+        75,
+        96
+      ],
+      "side": "friendly"
+    },
+    "mercy": {
+      "id": "mercy",
+      "name": "Mercy Company",
+      "element": "4–6",
+      "stats": [
+        65,
+        76,
+        72,
+        83,
+        82,
+        93,
+        99,
+        98
+      ],
+      "side": "friendly"
+    },
+    "far": {
+      "id": "far",
+      "name": "Farwalkers",
+      "element": "3–6",
+      "stats": [
+        65,
+        68,
+        83,
+        96,
+        98,
+        86,
+        72,
+        97
+      ],
+      "side": "friendly"
+    },
+    "beastward": {
+      "id": "beastward",
+      "name": "Beastward",
+      "element": "4–8",
+      "stats": [
+        70,
+        75,
+        78,
+        90,
+        96,
+        88,
+        76,
+        98
+      ],
+      "side": "friendly"
+    },
+    "raider": {
+      "id": "raider",
+      "name": "Integrated Raider Warband",
+      "element": "8–20",
+      "stats": [
+        65,
+        60,
+        88,
+        91,
+        85,
+        72,
+        60,
+        88
+      ],
+      "side": "friendly"
+    },
+    "cannibal": {
+      "id": "cannibal",
+      "name": "Cannibal",
+      "element": null,
+      "stats": [
+        20,
+        15,
+        45,
+        45,
+        40,
+        15
+      ],
+      "side": "hostile"
+    },
+    "bandit": {
+      "id": "bandit",
+      "name": "Common bandit",
+      "element": null,
+      "stats": [
+        30,
+        25,
+        50,
+        45,
+        40,
+        30
+      ],
+      "side": "hostile"
+    },
+    "hostile-raider": {
+      "id": "hostile-raider",
+      "name": "Hostile raider",
+      "element": null,
+      "stats": [
+        45,
+        35,
+        65,
+        65,
+        60,
+        45
+      ],
+      "side": "hostile"
+    },
+    "mercenary": {
+      "id": "mercenary",
+      "name": "Veteran mercenary",
+      "element": null,
+      "stats": [
+        55,
+        50,
+        60,
+        60,
+        65,
+        70
+      ],
+      "side": "hostile"
+    },
+    "corrupted": {
+      "id": "corrupted",
+      "name": "Corrupted humanoid",
+      "element": null,
+      "stats": [
+        45,
+        35,
+        45,
+        75,
+        30,
+        10
+      ],
+      "side": "hostile"
+    },
+    "predator": {
+      "id": "predator",
+      "name": "Common predatory beast",
+      "element": null,
+      "stats": [
+        40,
+        30,
+        75,
+        65,
+        80,
+        20
+      ],
+      "side": "hostile"
+    },
+    "large-predator": {
+      "id": "large-predator",
+      "name": "Large predatory beast",
+      "element": null,
+      "stats": [
+        65,
+        55,
+        65,
+        80,
+        75,
+        25
+      ],
+      "side": "hostile"
+    },
+    "lesser-chimera": {
+      "id": "lesser-chimera",
+      "name": "Lesser chimera",
+      "element": null,
+      "stats": [
+        60,
+        55,
+        70,
+        80,
+        75,
+        30
+      ],
+      "side": "hostile"
+    },
+    "greater-chimera": {
+      "id": "greater-chimera",
+      "name": "Greater chimera",
+      "element": null,
+      "stats": [
+        85,
+        80,
+        65,
+        95,
+        85,
+        40
+      ],
+      "side": "hostile"
+    }
+  }
+}
