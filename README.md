@@ -27,3 +27,7 @@ Migration changes: new landing page, navigation links, isolated localStorage key
 ## Current limitations
 
 The sandbox uses a Canvas-projected abstract status display, not a physical 3D battlefield. Hollow Residence uses abstract sector tiles. Separate runtime modules, a shared data loader and a new 3D renderer are future development tasks. Mobile behavior and Pages deployment require verification.
+
+## AA-01.1 refinement
+
+Hollow Residence now includes a rotatable exploded/compact eight-level Canvas projection driven only by the observer report view (47 register sectors and 12 individual personnel). The displayed tiles are abstract status locations, not floor plans or traversable geometry. The sandbox adds active-only display, better selected-member information and input feedback. No change to encounter resolution or new tactical movement. All existing local save keys remain unchanged.
