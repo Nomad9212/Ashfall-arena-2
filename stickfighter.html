@@ -3,7 +3,7 @@
 <title>Ashfall Arena | Stickfighter</title>
 <style>
 :root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;background:#0b1018;color:#e2e7ed;font:14px system-ui,sans-serif}main{max-width:1100px;margin:auto;padding:16px}a{color:#9ed9d5}h1{margin:5px 0;font-size:clamp(24px,5vw,38px)}small,p{color:#aebdca}button,select,input{font:inherit;background:#1e2b39;color:#eef5f7;border:1px solid #546479;border-radius:6px;padding:10px}button{cursor:pointer}button:disabled{opacity:.4}#play{background:#235f53}header{margin-bottom:14px}.bar,.controls{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.bar{justify-content:space-between}.controls{margin:10px 0}.stage{position:relative;border:1px solid #475464;border-radius:10px;overflow:hidden;background:#121c25}.stage:fullscreen{display:grid;place-items:center;background:#0b1018}canvas{width:100%;display:block;aspect-ratio:16/9;max-height:100vh;object-fit:contain}.fighters{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:12px 0}.fighter{background:#182331;border-radius:8px;padding:12px}.hp{height:11px;background:#3a4653;border-radius:3px;overflow:hidden;margin:8px 0}.hp>div{height:100%;width:100%;background:#79d7c8;transition:width .08s linear}#hpB{background:#e9a37f}.energy{height:5px;margin-top:8px;background:#39434e;border-radius:3px;overflow:hidden}.energy>div{height:100%;background:#b2a5e5}.series{padding:10px 12px;margin:10px 0;border:1px solid #48576a;border-radius:7px;background:#182331;font:13px monospace}.fighter strong{display:block}.fighter span{font:12px monospace;color:#c5d3d9}#status{font-weight:bold;color:#e8e2cb}#log{height:120px;overflow:auto;padding:10px;background:#121d28;border:1px solid #374657;border-radius:6px;font:12px monospace;white-space:pre-wrap}label{font-size:13px}input{width:105px}.hint{font-size:12px}details{margin:12px 0}summary{cursor:pointer}
-</style></head><body><main><header><a href="index.html">Arena home</a><small> / AA-F02 · NON-CANON ARCADE PROTOTYPE</small><h1>Stickfighter Arena</h1><p>Two autonomous fantasy fighters. Choose their powers and personalities, then watch a duel or a five-match series.</p></header>
+</style></head><body><main><header><a href="index.html">Arena home</a><small> / AA-F03 · NON-CANON ARCADE PROTOTYPE</small><h1>Stickfighter Arena</h1><p>Two autonomous fantasy fighters with momentum, gravity and springy collisions. Choose powers and personalities, then watch a duel or five-match series.</p></header>
 <div class="controls"><label>Seed <input id="seed" type="number" min="0" max="2147483647" value="755"></label><label>Teal <select id="styleA"><option>Balanced</option><option>Energetic</option><option>Patient</option></select></label><label>Amber <select id="styleB"><option>Balanced</option><option>Energetic</option><option>Patient</option></select></label><label>Teal power <select id="powerA"><option>Pulse</option><option>Prism</option><option>Comet</option></select></label><label>Amber power <select id="powerB"><option>Pulse</option><option>Prism</option><option>Comet</option></select></label><label>Speed <select id="speed"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select></label></div>
 <div class="fighters"><div class="fighter"><strong>TEAL // WARDEN</strong><div class="hp"><div id="hpA"></div></div><span id="aInfo"></span><div class="energy"><div id="energyA"></div></div></div><div class="fighter"><strong>AMBER // CHALLENGER</strong><div class="hp"><div id="hpB"></div></div><span id="bInfo"></span><div class="energy"><div id="energyB"></div></div></div></div>
 <div class="stage" id="stage"><canvas id="arena" width="960" height="540" aria-label="Two animated stick figures in a fictional arena"></canvas></div>
@@ -17,41 +17,54 @@ const styles={Balanced:{pace:128,recovery:.58,wait:.44},Energetic:{pace:148,reco
 const powers={Pulse:{cost:20,color:"#9ee7de",symbol:"PULSE",shape:"ring"},Prism:{cost:25,color:"#b9a6ff",symbol:"PRISM",shape:"diamond"},Comet:{cost:30,color:"#ffd389",symbol:"COMET",shape:"star"}};
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 function rand(s){s.rng=(Math.imul(s.rng,1664525)+1013904223)>>>0;return s.rng/4294967296}
-function fighter(id,x,style,power="Pulse"){return {id,x,power,y:0,vx:0,vy:0,hp:100,style,phase:'Ready',timer:0,attackHit:false,face:id==='A'?1:-1,flash:0,walk:0,hits:0,bursts:0,energy:100,impact:0}}
-function make(seed=755,a='Balanced',b='Balanced',pa='Pulse',pb='Pulse'){return {seed,rng:seed>>>0,tick:0,time:0,fighters:[fighter('A',245,a,pa),fighter('B',715,b,pb)],events:[],particles:[],waves:[],finished:false,winner:null}}
+function fighter(id,x,style,power="Pulse",seed=755){return {id,x,power,random:(seed^(id==="A"?0xa341316c:0xc8013ea4))>>>0,y:0,vx:0,vy:0,hp:100,style,phase:'Ready',timer:0,attackHit:false,face:id==='A'?1:-1,flash:0,walk:0,hits:0,bursts:0,energy:100,impact:0,landing:0,lean:0,pose:0}}
+function make(seed=755,a='Balanced',b='Balanced',pa='Pulse',pb='Pulse'){return {seed,rng:seed>>>0,tick:0,time:0,fighters:[fighter('A',245,a,pa,seed),fighter('B',715,b,pb,seed)],events:[],particles:[],waves:[],finished:false,winner:null}}
 function event(s,text){s.events.push({time:+s.time.toFixed(2),text});}
 function sparks(s,x,y,color,count){for(let i=0;i<count;i++){const angle=rand(s)*Math.PI*2,speed=35+rand(s)*180;s.particles.push({x,y,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,life:.35+rand(s)*.3,color})}}
-function step(s){
- if(s.finished)return false;
- s.tick++;s.time=s.tick*DT;
- for(const p of s.particles){p.x+=p.vx*DT;p.y+=p.vy*DT;p.vy+=220*DT;p.life-=DT} s.particles=s.particles.filter(p=>p.life>0).slice(-220);for(const w of s.waves)w.life-=DT;s.waves=s.waves.filter(w=>w.life>0);
- const [a,b]=s.fighters, pending=[];
- for(const [m,o] of [[a,b],[b,a]]){
-  if(m.hp<=0){m.phase='Down';continue}
-  const cfg=styles[m.style];m.flash=Math.max(0,m.flash-DT);m.impact=Math.max(0,m.impact-DT);m.timer=Math.max(0,m.timer-DT);
-  m.face=o.x>=m.x?1:-1;m.energy=Math.min(100,m.energy+17*DT);
-  if(m.phase==='Hit'){m.vx*=Math.pow(.018,DT);if(m.timer===0)m.phase='Ready'}
-  else if(m.phase==='Burst'){
-   m.vx=0;
-   if(!m.attackHit&&m.timer<=.14){m.attackHit=true;m.bursts++;const power=powers[m.power];sparks(s,m.x+m.face*38,FLOOR-62-m.y,power.color,14);s.waves.push({x:m.x+m.face*38,y:FLOOR-62-m.y,shape:power.shape,color:power.color,life:.42});
-    if(Math.abs(o.x-m.x)<100&&Math.abs(o.y-m.y)<70&&o.hp>0)pending.push({source:m,target:o,damage:7+Math.floor(rand(s)*9)+(m.power==='Comet'?3:m.power==='Prism'?1:0),push:m.face*150});}
-   if(m.timer===0){m.phase='Recover';m.timer=cfg.recovery+rand(s)*.23}
-  }else if(m.phase==='Recover'){m.vx=0;if(m.timer===0)m.phase='Ready'}
-  else if(m.phase==='Hop'){m.vx=m.face*cfg.pace*.55;if(m.y<=0&&m.vy<=0){m.phase='Ready';m.vx=0}}
-  else{
-   const gap=Math.abs(o.x-m.x);
-   if(gap>77){m.phase='Walking';m.vx=m.face*cfg.pace}
-   else if(m.energy>=powers[m.power].cost&&m.timer===0){m.phase='Burst';m.timer=.34+rand(s)*.10;m.attackHit=false;m.vx=0;m.energy-=powers[m.power].cost}
-   else{m.phase='Ready';m.vx=0;if(m.timer===0&&rand(s)<.012){m.phase='Hop';m.vy=190;m.y=.01}}
-  }
-  m.x=clamp(m.x+m.vx*DT,48,WIDTH-48);
-  if(m.y>0||m.vy>0){m.y+=m.vy*DT;m.vy-=670*DT;if(m.y<=0){m.y=0;m.vy=0}}
-  m.walk+=Math.abs(m.vx)*DT*.075;
+// Cartoon pixel-space physics; not real biomechanics.
+const approach=(v,t,d)=>v<t?Math.min(t,v+d):Math.max(t,v-d);
+function actorRand(m){m.random=(Math.imul(m.random,1664525)+1013904223)>>>0;return m.random/4294967296}
+function integrate(m,desired){
+ m.vx=approach(m.vx,desired,(m.y>0?420:900)*DT);
+ m.x+=m.vx*DT;if(m.x<48||m.x>WIDTH-48){m.x=clamp(m.x,48,WIDTH-48);m.vx*=-.24}
+ if(m.y>0||m.vy>0){m.y+=m.vy*DT;m.vy-=790*DT;if(m.y<=0){m.y=0;m.vy=0;m.landing=.16}}
+ m.walk+=Math.abs(m.vx)*DT*.07;m.lean=approach(m.lean,clamp(m.vx/190,-1,1),5*DT);m.pose=approach(m.pose,m.phase==='Burst'?1:0,7*DT)
+}
+function separate(a,b,orientation){
+ if(a.hp<=0||b.hp<=0||Math.abs(a.y-b.y)>65)return;
+ const gap=(b.x-a.x)*orientation;if(gap>=42)return;const correction=(42-gap)/2;
+ a.x=clamp(a.x-correction*orientation,48,WIDTH-48);b.x=clamp(b.x+correction*orientation,48,WIDTH-48);
+ if((b.x-a.x)*orientation<42-1e-8){
+  if(orientation>0){if(a.x<69)b.x=a.x+42;else a.x=b.x-42}
+  else{if(b.x<69)a.x=b.x+42;else b.x=a.x-42}
  }
- if(Math.abs(a.x-b.x)<42&&a.hp>0&&b.hp>0){const side=a.x<=b.x?1:-1,over=(42-Math.abs(a.x-b.x))/2;a.x=clamp(a.x-over*side,48,WIDTH-48);b.x=clamp(b.x+over*side,48,WIDTH-48)}
- for(const h of pending){h.target.hp=Math.max(0,h.target.hp-h.damage);h.target.flash=.2;h.target.impact=.25;h.target.phase='Hit';h.target.timer=.24;h.target.vx=h.push;h.source.hits++;sparks(s,h.target.x,FLOOR-59-h.target.y,'#f7d09a',16);event(s,h.source.id+' · '+h.source.power+' burst ('+h.damage+' HP)')}
- if(a.hp<=0||b.hp<=0||s.time>=LIMIT){s.finished=true;s.winner=a.hp===b.hp?'Draw':a.hp>b.hp?'A':'B';for(const m of s.fighters){m.phase=m.hp<=0?'Down':s.winner===m.id?'Victory':'Rest';m.vx=0}event(s,s.winner==='Draw'?'Draw':s.winner+' wins')}
- return true;
+ const closing=(a.vx-b.vx)*orientation;if(closing>0){const j=closing*.55;a.vx-=j*orientation;b.vx+=j*orientation}
+}
+function step(s){
+ if(s.finished)return false;s.tick++;s.time=s.tick*DT;
+ for(const p of s.particles){p.x+=p.vx*DT;p.y+=p.vy*DT;p.vy+=220*DT;p.life-=DT}
+ s.particles=s.particles.filter(p=>p.life>0).slice(-220);for(const w of s.waves)w.life-=DT;s.waves=s.waves.filter(w=>w.life>0);
+ const [a,b]=s.fighters,pending=[],old=s.fighters.map(m=>({...m})),desired=[0,0];
+ for(let i=0;i<2;i++){
+  const m=s.fighters[i],o=old[1-i],self=old[i],cfg=styles[m.style],power=powers[m.power];
+  if(m.hp<=0){m.phase='Down';continue}
+  m.flash=Math.max(0,m.flash-DT);m.impact=Math.max(0,m.impact-DT);m.landing=Math.max(0,m.landing-DT);m.timer=Math.max(0,m.timer-DT);
+  m.face=o.x>=self.x?1:-1;m.energy=Math.min(100,m.energy+17*DT);
+  if(m.phase==='Hit'){desired[i]=m.vx*.82;if(m.timer===0&&m.y===0)m.phase='Ready'}
+  else if(m.phase==='Burst'){
+   if(!m.attackHit&&m.timer<=.14){m.attackHit=true;m.bursts++;sparks(s,self.x+m.face*38,FLOOR-62-self.y,power.color,14);s.waves.push({x:self.x+m.face*38,y:FLOOR-62-self.y,shape:power.shape,color:power.color,life:.42});
+    if(Math.abs(o.x-self.x)<100&&Math.abs(o.y-self.y)<70&&o.hp>0)pending.push({i,target:1-i,damage:7+Math.floor(actorRand(m)*9)+(m.power==='Comet'?3:m.power==='Prism'?1:0),push:m.face*(m.power==='Comet'?235:170),lift:m.power==='Comet'?155:85})}
+   if(m.timer===0){m.phase='Recover';m.timer=cfg.recovery+actorRand(m)*.23}
+  }else if(m.phase==='Recover'){if(m.timer===0)m.phase='Ready'}
+  else if(m.phase==='Hop'){desired[i]=m.face*cfg.pace*.5;if(m.y<=0&&m.vy<=0){m.phase='Ready';desired[i]=0}}
+  else{const gap=Math.abs(o.x-self.x);if(gap>77){m.phase='Walking';desired[i]=m.face*cfg.pace;if(m.y===0&&actorRand(m)<.0025){m.phase='Hop';m.vy=225;m.y=.01;desired[i]*=.5}}
+   else if(m.energy>=power.cost&&m.timer===0){m.phase='Burst';m.timer=.34+actorRand(m)*.1;m.attackHit=false;m.energy-=power.cost}
+   else{m.phase='Ready';if(m.timer===0&&m.y===0&&actorRand(m)<.008){m.phase='Hop';m.vy=210;m.y=.01}}}
+ }
+ for(let i=0;i<2;i++)integrate(s.fighters[i],desired[i]);separate(a,b,old[0].x<=old[1].x?1:-1);
+ for(const h of pending){const source=s.fighters[h.i],target=s.fighters[h.target];target.hp=Math.max(0,target.hp-h.damage);target.flash=.2;target.impact=.25;target.phase='Hit';target.timer=.30;target.vx=h.push;target.vy=Math.max(target.vy,h.lift);target.y=Math.max(.01,target.y);source.hits++;sparks(s,target.x,FLOOR-59-target.y,'#f7d09a',16);event(s,source.id+' · '+source.power+' burst ('+h.damage+' HP)')}
+ if(a.hp<=0||b.hp<=0||s.time>=LIMIT){s.finished=true;s.winner=a.hp===b.hp?'Draw':a.hp>b.hp?'A':'B';for(const m of s.fighters){m.phase=m.hp<=0?'Down':s.winner===m.id?'Victory':'Rest';m.vx=0;m.vy=0;m.y=0}event(s,s.winner==='Draw'?'Draw':s.winner+' wins')}
+ return true
 }
 function makeSeries(seed,a,b,pa,pb){return {seed,a,b,pa,pb,results:[],scores:{A:0,B:0,Draw:0},complete:false}}
 function seriesMatch(series){return make((series.seed+series.results.length)>>>0,series.a,series.b,series.pa,series.pb)}
@@ -61,14 +74,14 @@ const $=id=>document.getElementById(id),cv=$('arena'),ctx=cv.getContext('2d');le
 function line(x1,y1,x2,y2,color,width=7){ctx.strokeStyle=color;ctx.lineWidth=width;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke()}
 function circle(x,y,r,color){ctx.fillStyle=color;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill()}
 function renderFighter(m){
- const col=m.id==='A'?'#73d8c9':'#efaa85',x=m.x,y=FLOOR-m.y,phase=m.walk,walking=m.phase==='Walking'||m.phase==='Hop',stride=walking?Math.sin(phase)*14:0,stretch=m.phase==='Burst'?Math.sin(Math.min(1,m.timer/.42)*Math.PI)*25:0;
+ const col=m.id==='A'?'#73d8c9':'#efaa85',x=m.x,y=FLOOR-m.y,phase=m.walk,walking=Math.abs(m.vx)>8&&m.y===0,stride=walking?Math.sin(phase)*Math.min(16,Math.abs(m.vx)*.12):0,stretch=m.pose*26,air=m.y>0,compression=m.landing>0?m.landing/.16*.10:0;
  ctx.save();ctx.globalAlpha=.34;ctx.fillStyle='#05090e';ctx.beginPath();ctx.ellipse(x,FLOOR+4,30,8,0,0,Math.PI*2);ctx.fill();ctx.restore();
- ctx.save();ctx.translate(x,y);
+ ctx.save();ctx.translate(x,y);ctx.scale(1+compression*.6,1-compression);
  if(m.phase==='Down'){ctx.translate(0,-5);ctx.rotate(m.face*Math.PI/2);ctx.translate(0,38)}
- else if(m.phase==='Hit')ctx.rotate(-m.face*.12);else if(m.phase==='Victory')ctx.translate(0,-Math.abs(Math.sin(performance.now()*.005))*5);
+ else if(m.phase==='Hit')ctx.rotate(Math.sign(m.vx)*.18);else if(m.phase==='Victory')ctx.translate(0,-Math.abs(Math.sin(performance.now()*.005))*5);else ctx.rotate(m.lean*.10);
  const ink=m.flash>0?'#fff2d6':col;
- line(0,-62,0,-31,ink,9);line(0,-31,-12-stride,-2,ink,7);line(0,-31,12+stride,-2,ink,7);
- if(m.phase==='Victory'){line(0,-58,22,-89,ink,7);line(0,-58,-22,-89,ink,7)}else{line(0,-58,m.face*(19+stretch),-47-stretch*.35,ink,7);line(0,-57,-m.face*17,-45+stride*.28,ink,7)}
+ line(0,-62,0,-31,ink,9);for(const side of [-1,1]){const foot=side*(12+stride),lift=air?9:walking?Math.max(0,side*Math.cos(phase))*8:0;line(0,-31,foot*.55,-17-lift*.25,ink,7);line(foot*.55,-17-lift*.25,foot,-2-lift,ink,7)}
+ if(m.phase==='Victory'){line(0,-58,22,-89,ink,7);line(0,-58,-22,-89,ink,7)}else{line(0,-58,m.face*(10+stretch*.45),-49,ink,7);line(m.face*(10+stretch*.45),-49,m.face*(19+stretch),-47-stretch*.35,ink,6);line(0,-57,-m.face*10,-50,ink,7);line(-m.face*10,-50,-m.face*17,-45+stride*.28,ink,6)}
  circle(0,-77,13,ink);line(m.face*4,-78,m.face*10,-78,'#16242c',3);
  if(m.phase==='Burst'){ctx.strokeStyle=col;ctx.globalAlpha=.55;ctx.lineWidth=3;ctx.beginPath();ctx.arc(m.face*23,-53,19+stretch,-.9,.9);ctx.stroke()}
  ctx.restore();
