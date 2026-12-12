@@ -31,3 +31,7 @@ The sandbox uses a Canvas-projected abstract status display, not a physical 3D b
 ## AA-01.1 refinement
 
 Hollow Residence now includes a rotatable exploded/compact eight-level Canvas projection driven only by the observer report view (47 register sectors and 12 individual personnel). The displayed tiles are abstract status locations, not floor plans or traversable geometry. The sandbox adds active-only display, better selected-member information and input feedback. No change to encounter resolution or new tactical movement. All existing local save keys remain unchanged.
+
+## AA-01.2 renderer
+
+`js/arena3d.js` is a dependency-free shared native WebGL renderer with perspective projection, depth-tested triangle meshes, an interactive telemetry overlay, orbit and zoom. Both Hollow Residence and the Faction Sandbox use it when available. The previous Canvas rendering remains a fallback. Geometry displays abstract status sectors and markers, not navigable rooms or tactical movement. No changes to existing game rules or save schemas. Mathematical projection and cube geometry checks passed; actual GPU rendering and mobile interactions require browser validation.
