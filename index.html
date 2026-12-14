@@ -29,7 +29,7 @@ header p{margin:4px 0 0;color:var(--dim);font-size:15px}
 </style>
 <header class="wrap">
   <h1>The Crucible · fight simulator</h1>
-  <small style="color:var(--gold)">CURRENT BUILD · Discipline Motion 01</small>
+  <small style="color:var(--gold)">CURRENT BUILD · Expanded Striking 01</small>
   <p>Ashmere · Year 755. Put two fighters in, ring the bell, and let their stats fight it out.</p>
 </header>
 
@@ -63,14 +63,30 @@ canvas{display:block;width:100%;height:auto;aspect-ratio:16/10}
 .seg button[aria-pressed=true]{background:var(--gold);color:#1a120c}
 .tog{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:8px;font-size:15px}
 .tog input{min-height:0;width:20px;height:20px;accent-color:var(--gold)}
+.setup-tabs{display:flex;gap:6px;margin:10px 0 12px}.setup-tabs button{flex:1}.setup-tabs button[aria-selected=true]{background:var(--gold);color:#20130b;border-color:var(--gold)}.style-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}@media(max-width:480px){.style-grid{grid-template-columns:minmax(0,1fr)}}[hidden]{display:none!important}
 </style>
 <main class="wrap">
+  <nav class="setup-tabs" role="tablist" aria-label="Arena setup">
+    <button type="button" role="tab" id="tabArena" aria-selected="true" aria-controls="panelArena">Arena setup</button>
+    <button type="button" role="tab" id="tabStyles" aria-selected="false" aria-controls="panelStyles">Fighting styles</button>
+  </nav>
+  <section id="panelArena" role="tabpanel" aria-labelledby="tabArena">
   <div class="corners">
-    <div class="corner r"><label for="kindR">Red corner</label><select id="kindR" aria-label="Red corner roster type"><option value="fighter">Fighters</option><option value="beast">Beasts</option><option value="all" selected>All entries</option></select><label for="selR">Combatant</label><select id="selR"></select><label for="clsR" style="margin-top:6px">Class</label><select id="clsR"></select><details class="discipline-settings" style="margin-top:8px"><summary style="cursor:pointer;color:var(--gold);font-size:14px">Fighting disciplines</summary><label for="disciplineR">Primary discipline</label><select id="disciplineR"></select><label for="skillR">Primary proficiency (0–100)</label><input id="skillR" type="number" min="0" max="100" step="5" value="70" inputmode="numeric" style="width:100%"><label for="secondaryR">Secondary discipline</label><select id="secondaryR"></select><label for="skill2R">Secondary proficiency (0–100)</label><input id="skill2R" type="number" min="0" max="100" step="5" value="40" inputmode="numeric" style="width:100%"><small id="disciplineInfoR" style="display:block;color:var(--dim);margin-top:4px"></small></details><label for="weaponR" style="margin-top:6px">Primary weapon</label><select id="weaponR"></select><label for="backupR" style="margin-top:6px">Backup weapon</label><select id="backupR"></select><label for="scaleR" style="margin-top:6px">Visual size (%)</label><input id="scaleR" type="number" min="50" max="200" step="5" value="100" inputmode="numeric" style="width:100%"><small id="scaleInfoR" style="display:block;color:var(--dim);font-size:12px;margin-top:4px"></small></div>
+    <div class="corner r"><label for="kindR">Red corner</label><select id="kindR" aria-label="Red corner roster type"><option value="fighter">Fighters</option><option value="beast">Beasts</option><option value="all" selected>All entries</option></select><label for="selR">Combatant</label><select id="selR"></select><label for="clsR" style="margin-top:6px">Class</label><select id="clsR"></select><button type="button" id="openStyleR" style="width:100%;margin-top:8px;font-size:14px">Fighting style</button><small id="styleSummaryR" style="display:block;color:var(--dim);font-size:12px"></small><label for="weaponR" style="margin-top:6px">Primary weapon</label><select id="weaponR"></select><label for="backupR" style="margin-top:6px">Backup weapon</label><select id="backupR"></select><label for="scaleR" style="margin-top:6px">Visual size (%)</label><input id="scaleR" type="number" min="50" max="200" step="5" value="100" inputmode="numeric" style="width:100%"><small id="scaleInfoR" style="display:block;color:var(--dim);font-size:12px;margin-top:4px"></small></div>
     <div class="vs">VS</div>
-    <div class="corner b"><label for="kindB">Blue corner</label><select id="kindB" aria-label="Blue corner roster type"><option value="fighter">Fighters</option><option value="beast">Beasts</option><option value="all" selected>All entries</option></select><label for="selB">Combatant</label><select id="selB"></select><label for="clsB" style="margin-top:6px">Class</label><select id="clsB"></select><details class="discipline-settings" style="margin-top:8px"><summary style="cursor:pointer;color:var(--gold);font-size:14px">Fighting disciplines</summary><label for="disciplineB">Primary discipline</label><select id="disciplineB"></select><label for="skillB">Primary proficiency (0–100)</label><input id="skillB" type="number" min="0" max="100" step="5" value="70" inputmode="numeric" style="width:100%"><label for="secondaryB">Secondary discipline</label><select id="secondaryB"></select><label for="skill2B">Secondary proficiency (0–100)</label><input id="skill2B" type="number" min="0" max="100" step="5" value="40" inputmode="numeric" style="width:100%"><small id="disciplineInfoB" style="display:block;color:var(--dim);margin-top:4px"></small></details><label for="weaponB" style="margin-top:6px">Primary weapon</label><select id="weaponB"></select><label for="backupB" style="margin-top:6px">Backup weapon</label><select id="backupB"></select><label for="scaleB" style="margin-top:6px">Visual size (%)</label><input id="scaleB" type="number" min="50" max="200" step="5" value="100" inputmode="numeric" style="width:100%"><small id="scaleInfoB" style="display:block;color:var(--dim);font-size:12px;margin-top:4px"></small><label for="cntB" style="margin-top:6px">How many</label><input id="cntB" type="number" min="1" max="30" value="1" inputmode="numeric" style="width:100%"></div>
+    <div class="corner b"><label for="kindB">Blue corner</label><select id="kindB" aria-label="Blue corner roster type"><option value="fighter">Fighters</option><option value="beast">Beasts</option><option value="all" selected>All entries</option></select><label for="selB">Combatant</label><select id="selB"></select><label for="clsB" style="margin-top:6px">Class</label><select id="clsB"></select><button type="button" id="openStyleB" style="width:100%;margin-top:8px;font-size:14px">Fighting style</button><small id="styleSummaryB" style="display:block;color:var(--dim);font-size:12px"></small><label for="weaponB" style="margin-top:6px">Primary weapon</label><select id="weaponB"></select><label for="backupB" style="margin-top:6px">Backup weapon</label><select id="backupB"></select><label for="scaleB" style="margin-top:6px">Visual size (%)</label><input id="scaleB" type="number" min="50" max="200" step="5" value="100" inputmode="numeric" style="width:100%"><small id="scaleInfoB" style="display:block;color:var(--dim);font-size:12px;margin-top:4px"></small><label for="cntB" style="margin-top:6px">How many</label><input id="cntB" type="number" min="1" max="30" value="1" inputmode="numeric" style="width:100%"></div>
   </div>
 
+  </section>
+  <section id="panelStyles" role="tabpanel" aria-labelledby="tabStyles" hidden>
+    <p style="font-size:14px;color:var(--dim);margin:4px 0 10px">Choose disciplines and proficiency for each selected fighter. These settings apply to the next bout.</p>
+    <div class="style-grid"><div class="corner r" style="border:1px solid var(--line);border-radius:12px;padding:12px"><h2 style="font-size:22px;color:var(--red)">Red corner</h2><p id="styleNameR" style="font-weight:600;margin:6px 0 12px"></p><label for="disciplineR">Primary discipline</label><select id="disciplineR"></select><label for="skillR">Primary proficiency (0–100)</label><input id="skillR" type="number" min="0" max="100" step="5" value="70" inputmode="numeric" style="width:100%"><label for="secondaryR">Secondary discipline</label><select id="secondaryR"></select><label for="skill2R">Secondary proficiency (0–100)</label><input id="skill2R" type="number" min="0" max="100" step="5" value="40" inputmode="numeric" style="width:100%"><small id="disciplineInfoR" style="display:block;color:var(--dim);margin-top:4px"></small></div><div class="corner b" style="border:1px solid var(--line);border-radius:12px;padding:12px"><h2 style="font-size:22px;color:var(--blue)">Blue corner</h2><p id="styleNameB" style="font-weight:600;margin:6px 0 12px"></p><label for="disciplineB">Primary discipline</label><select id="disciplineB"></select><label for="skillB">Primary proficiency (0–100)</label><input id="skillB" type="number" min="0" max="100" step="5" value="70" inputmode="numeric" style="width:100%"><label for="secondaryB">Secondary discipline</label><select id="secondaryB"></select><label for="skill2B">Secondary proficiency (0–100)</label><input id="skill2B" type="number" min="0" max="100" step="5" value="40" inputmode="numeric" style="width:100%"><small id="disciplineInfoB" style="display:block;color:var(--dim);margin-top:4px"></small></div></div>
+    <div class="controls">
+      <label class="tog"><input type="checkbox" id="styleMotion" checked> Discipline motion</label>
+      <label class="tog"><input type="checkbox" id="expandedStrikes" checked> Expanded strike animation</label>
+    </div>
+    <button type="button" id="backArena" style="margin:4px 0 12px">Back to arena setup</button>
+  </section>
   <div class="hud">
     <div class="side r"><div class="nm"><span id="nR"></span><span id="hR"></span></div><div class="bar hp"><i id="bR"></i></div><div class="bar thin st"><i id="sR"></i></div><div class="bar thin mn"><i id="mR"></i></div></div>
     <div class="side b"><div class="nm"><span id="hB"></span><span id="nB"></span></div><div class="bar hp"><i id="bB"></i></div><div class="bar thin st"><i id="sB"></i></div><div class="bar thin mn"><i id="mB"></i></div></div>
@@ -94,7 +110,6 @@ canvas{display:block;width:100%;height:auto;aspect-ratio:16/10}
     <label class="tog"><input type="checkbox" id="anatomical" checked> Anatomical models</label>
     <label class="tog"><input type="checkbox" id="worldModels" checked> Detailed creatures &amp; objects</label>
     <label class="tog"><input type="checkbox" id="sculpted" checked> Sculpted shading</label>
-    <label class="tog"><input type="checkbox" id="styleMotion" checked> Discipline motion</label>
     <label class="tog"><input type="checkbox" id="readability" checked> Combat cues</label>
     <label class="tog"><input type="checkbox" id="physical" checked> Physical damage &amp; disarm</label>
     <label class="tog"><input type="checkbox" id="retrieve" checked> Seek dropped gear</label>
@@ -1319,6 +1334,8 @@ function syncDiscipline(side){
  a.disabled=b.disabled=!f||!!f.beast;s.disabled=a.disabled||a.value==='auto';s2.disabled=b.disabled||b.value==='none';
  const lo=f?loadout(f,$('mtype').value,readWeapons()[side==='R'?0:1]):null;
  const styles=[a.value,b.value].filter(id=>DISCIPLINES[id]);const mismatches=styles.filter(id=>lo&&!disciplineCompatible(id,lo.ws[0]));
+ $('styleName'+side).textContent=f?f.name:'No combatant selected';
+ $('styleSummary'+side).textContent=a.disabled?'Creature behavior':styles.length?styles.map(id=>DISCIPLINES[id].name).join(' / '):'Original style';
  $('disciplineInfo'+side).textContent=a.disabled?'Creature behavior remains unchanged.':mismatches.length?'Style activates when compatible equipment is held.':'Match-only style; original dossier preserved.';
 }
 function readDisciplines(){return ['R','B'].map(side=>{
@@ -1750,6 +1767,73 @@ const SW={
   cast:[{uF:1.3,fF:-.9,uB:1.3,fB:-.9,lean:-.05},{uF:-.05,fF:-.05,uB:.05,fB:0,lean:.15}],
   shoot:[{uF:.05,fF:0,uB:.25,fB:-.1},{uF:-.05,fF:-.28,uB:.2,fB:-.35,lean:-.1}]
 };
+/* AA-C15: render-only game animation variations. Every swing still represents
+   a single original engine action; no additional hits or damage. */
+const STRIKE_VARIANTS={
+ jab:[
+  {name:'Quick punch',wind:{lean:.08,uF:1.10,fF:-1.02},hit:{lean:.22,uF:.10,fF:-.12,dx:2},follow:{lean:.16,uF:.48,fF:-.65,dx:1}},
+  {name:'Extended punch',wind:{lean:.02,uF:1.35,fF:-.78},hit:{lean:.30,uF:-.06,fF:.12,dx:3},follow:{lean:.12,uF:.62,fF:-.50,dx:1}},
+  {name:'Compact punch',wind:{crouch:.10,uF:1.22,fF:-.86},hit:{lean:.19,uF:.14,fF:-.18,dx:1.5},follow:{crouch:.065,uF:.76,fF:-.87}}
+ ],
+ hook:[
+  {name:'Sweeping punch',wind:{lean:-.02,uF:.67,fF:-1.50},hit:{lean:.27,uF:-.22,fF:-.96,dx:2},follow:{lean:.17,uF:.45,fF:-.78}},
+  {name:'Compact hook',wind:{lean:.08,uF:.91,fF:-1.34},hit:{lean:.21,uF:.03,fF:-1.09,dx:1},follow:{lean:.1,uF:.80,fF:-1.04}}
+ ],
+ upper:[
+  {name:'Rising punch',wind:{crouch:.10,uF:1.50,fF:.36},hit:{lean:-.04,uF:-.80,fF:-1.70},follow:{lean:.07,uF:.35,fF:-1.28}},
+  {name:'Short rising punch',wind:{crouch:.08,uF:1.19,fF:.23},hit:{lean:.06,uF:-.57,fF:-1.47},follow:{lean:.11,uF:.69,fF:-1.18}}
+ ],
+ kick:[
+  {name:'Extended kick',wind:{tF:.35,sF:1.55,lean:-.10},hit:{tF:-.05,sF:-.05,lean:-.25},follow:{tF:.50,sF:1.32,lean:-.13}},
+  {name:'Low kick',wind:{tF:.72,sF:1.70,lean:-.06},hit:{tF:.38,sF:.26,lean:-.14},follow:{tF:.88,sF:1.54,lean:-.06}},
+  {name:'High kick',wind:{tF:.02,sF:1.28,lean:-.14},hit:{tF:-.32,sF:-.22,lean:-.30},follow:{tF:.28,sF:1.45,lean:-.15}}
+ ],
+ flamingo:[
+  {name:'Raised-leg kick',wind:{tF:-.24,sF:1.76,lean:-.14},hit:{tF:-.38,sF:-.32,lean:-.28},follow:{tF:.12,sF:1.52,lean:-.17}},
+  {name:'Wide kick',wind:{tF:.10,sF:1.85,lean:-.20},hit:{tF:-.20,sF:-.48,lean:-.34},follow:{tF:.45,sF:1.42,lean:-.11}}
+ ],
+ thrust:[
+  {name:'Forward extension',wind:{uF:1.96,fF:.18,wF:-.10,lean:-.03},hit:{uF:.05,fF:.02,wF:0,lean:.25,dx:3},follow:{uF:.78,fF:.14,wF:-.18,lean:.10}},
+  {name:'Short extension',wind:{uF:1.42,fF:.32,wF:-.16},hit:{uF:.18,fF:.04,wF:0,lean:.19,dx:2},follow:{uF:.91,fF:.18,wF:-.20}}
+ ],
+ slash:[
+  {name:'Broad sweep',wind:{uF:-1.9,fF:-2.3,wF:-.4,lean:-.13},hit:{uF:.68,fF:.98,wF:.20,lean:.25,dx:2},follow:{uF:1.1,fF:1.22,wF:.12,lean:.15}},
+  {name:'Compact sweep',wind:{uF:-1.25,fF:-1.8,wF:-.30,lean:-.06},hit:{uF:.40,fF:.75,wF:.15,lean:.18,dx:1},follow:{uF:.86,fF:.62,wF:-.10}}
+ ],
+ backslash:[
+  {name:'Return sweep',wind:{uF:1.20,fF:1.72,wF:.30},hit:{uF:-.62,fF:-1.15,wF:-.25,lean:.18},follow:{uF:.38,fF:-.65,wF:-.45}},
+  {name:'Short return',wind:{uF:.90,fF:1.32,wF:.20},hit:{uF:-.34,fF:-.94,wF:-.24,lean:.14},follow:{uF:.55,fF:-.55,wF:-.40}}
+ ],
+ overhead:[
+  {name:'Descending swing',wind:{uF:-2.00,fF:-2.55,wF:-.30,lean:-.21},hit:{uF:.75,fF:1.12,wF:.12,lean:.33},follow:{uF:1.00,fF:1.24,wF:-.05,lean:.15}},
+  {name:'Compact descent',wind:{uF:-1.52,fF:-2.20,wF:-.38,lean:-.12},hit:{uF:.53,fF:.94,wF:.18,lean:.24},follow:{uF:.87,fF:.90,wF:-.10}}
+ ]
+};
+const strikeVisualCache=new WeakMap();
+function strikeVariant(p,T){
+ if(!$('expandedStrikes').checked||p.d.beast||p.down||p.grapple)return null;
+ const list=STRIKE_VARIANTS[p.swing];if(!list)return null;
+ let memo=strikeVisualCache.get(p);
+ if(p.state==='wind'){
+  const end=T+p.t;
+  if(!memo||memo.swing!==p.swing||Math.abs(memo.end-end)>.075||memo.phase==='rec'){
+    // Cycle through the local visual variants rather than relying on engine RNG.
+    const seq=memo?(memo.seq+1):Math.floor(Math.abs(p.seed||0)*11);
+    memo={swing:p.swing,end,seq,phase:'wind',variant:list[seq%list.length]};strikeVisualCache.set(p,memo);
+  }
+ }else if(memo&&p.state==='rec'){memo.phase='rec';}
+ return memo&&memo.swing===p.swing?memo.variant:null;
+}
+function expandedStrikePose(p,g,T){
+ const v=strikeVariant(p,T);if(!v)return null;
+ const wind=withP(g,v.wind),hit=withP(g,v.hit),follow=withP(g,v.follow);
+ if(p.state==='wind'){
+  const q=Math.max(0,Math.min(1,1-p.t/Math.max(.01,p.wdur)));
+  return q<.56?lerpP(g,wind,ease(q/.56)):lerpP(wind,hit,ease((q-.56)/.44));
+ }
+ const q=Math.max(0,Math.min(1,1-p.t/.16));
+ return q<.42?lerpP(hit,follow,ease(q/.42)):lerpP(follow,g,ease((q-.42)/.58));
+}
 const OVER={
   hurt:{lean:-.42,head:-.5,uF:1.6,fF:1,uB:1.8,fB:1.2,dx:-4},
   hop:{tF:.95,sF:2.35,tB:1.55,sB:2.6,lean:-.28,uF:1.35,fF:-.55,uB:1.5,fB:-.8,head:-.15},
@@ -1776,9 +1860,11 @@ function poseOf(p,T){
   else if(style&&!p.down&&p.state==='idle'){const motion=DISCIPLINES[style.id].motion;if(motion==='bounce'){g.crouch+=Math.sin(T*8+p.seed)*.018;g.head+=Math.sin(T*5+p.seed)*.07;}else if(motion==='low'){g.lean+=Math.sin(T*3+p.seed)*.035;}}
   let P=g;
   if(p.state==='wind'||p.state==='rec'){
-    const sw=SW[p.swing]||SW.slash,Wp=withP(g,sw[0]),Sp=withP(g,sw[1]);
-    if(p.state==='wind'){const pr=1-p.t/Math.max(.01,p.wdur);P=pr<.7?lerpP(g,Wp,ease(pr/.7)):lerpP(Wp,Sp,ease((pr-.7)/.3));}
-    else P=lerpP(Sp,g,ease(1-p.t/.16));
+    const expanded=expandedStrikePose(p,g,T);
+    if(expanded)P=expanded;
+    else{const sw=SW[p.swing]||SW.slash,Wp=withP(g,sw[0]),Sp=withP(g,sw[1]);
+      if(p.state==='wind'){const pr=1-p.t/Math.max(.01,p.wdur);P=pr<.7?lerpP(g,Wp,ease(pr/.7)):lerpP(Wp,Sp,ease((pr-.7)/.3));}
+      else P=lerpP(Sp,g,ease(1-p.t/.16));}
   }
   const blend=(o,w)=>{if(w>0)P=lerpP(P,withP(P,o),Math.min(1,w));};
   if(p.gassed)blend(OVER.gassed,.7);
@@ -2382,6 +2468,16 @@ $('anatomical').addEventListener('change',render);
 $('worldModels').addEventListener('change',render);
 $('sculpted').addEventListener('change',render);
 $('styleMotion').addEventListener('change',render);
+$('expandedStrikes').addEventListener('change',render);
+function showSetupTab(styles){
+ $('panelArena').hidden=styles;$('panelStyles').hidden=!styles;
+ $('tabArena').setAttribute('aria-selected',String(!styles));$('tabStyles').setAttribute('aria-selected',String(styles));
+}
+$('tabArena').addEventListener('click',()=>showSetupTab(false));
+$('tabStyles').addEventListener('click',()=>showSetupTab(true));
+$('backArena').addEventListener('click',()=>showSetupTab(false));
+for(const side of ['R','B'])$('openStyle'+side).addEventListener('click',()=>showSetupTab(true));
+
 $('readability').addEventListener('change',render);
 $('physical').addEventListener('change',changed);
 $('pause').addEventListener('click',()=>{if(!running)return;paused=!paused;$('pause').textContent=paused?'Resume':'Pause';});
