@@ -29,7 +29,7 @@ header p{margin:4px 0 0;color:var(--dim);font-size:15px}
 </style>
 <header class="wrap">
   <h1>The Crucible · fight simulator</h1>
-  <small style="color:var(--gold)">CURRENT BUILD · Advanced Physical Animation 01</small>
+  <small style="color:var(--gold)">CURRENT BUILD · Character Select 01</small>
   <p>Ashmere · Year 755. Put two fighters in, ring the bell, and let their stats fight it out.</p>
 </header>
 
@@ -65,7 +65,47 @@ canvas{display:block;width:100%;height:auto;aspect-ratio:16/10}
 .tog input{min-height:0;width:20px;height:20px;accent-color:var(--gold)}
 .setup-tabs{display:flex;gap:6px;margin:10px 0 12px}.setup-tabs button{flex:1}.setup-tabs button[aria-selected=true]{background:var(--gold);color:#20130b;border-color:var(--gold)}.style-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}@media(max-width:480px){.style-grid{grid-template-columns:minmax(0,1fr)}}[hidden]{display:none!important}
 </style>
-<main class="wrap">
+<style>
+#characterSelect{padding-top:14px;padding-bottom:24px}
+.select-heading{text-align:center;padding:10px 0 16px}
+.select-heading h2{font-size:clamp(32px,6vw,52px);letter-spacing:.045em}
+.select-heading p{margin:5px 0;color:var(--dim)}
+.select-duel{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:8px;align-items:center}
+.select-corner{display:block;width:100%;text-align:left;padding:8px;background:linear-gradient(165deg,#2e2421,#171210);border:2px solid var(--line);overflow:hidden}
+.select-corner.r{--accent:var(--red)}.select-corner.b{--accent:var(--blue)}
+.select-corner[aria-pressed=true]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.select-corner canvas{width:100%;aspect-ratio:16/10;height:auto;border-radius:5px}
+.select-corner strong{display:block;color:var(--accent);font-size:12px;text-transform:uppercase;letter-spacing:.08em}
+.select-corner .select-name{display:block;font-family:"Barlow Condensed",Impact,sans-serif;font-size:clamp(19px,4.5vw,30px);font-weight:800;line-height:1.1;margin:5px 0;overflow-wrap:anywhere}
+.select-corner small{display:block;color:var(--dim);font-size:12px;line-height:1.3}
+.select-tools{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 8px}
+.select-tools input{flex:1 1 180px}.select-tools select{flex:0 1 160px}
+.roster-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(138px,1fr));gap:7px;max-height:44vh;overflow-y:auto;padding:3px 3px 8px;scrollbar-color:var(--line) transparent}
+.roster-tile{display:flex;flex-direction:column;justify-content:space-between;text-align:left;min-height:104px;line-height:1.25;padding:10px;border:1px solid var(--line);background:linear-gradient(140deg,#30241e,#201713)}
+.roster-tile strong{font-family:"Barlow Condensed",Impact,sans-serif;font-size:20px;font-weight:800;overflow-wrap:anywhere}
+.roster-tile small{color:var(--dim);font-size:12px}.roster-tile .roster-badges{color:var(--gold);font-size:11px;min-height:14px}
+.roster-tile[data-red=true]{border-color:var(--red)}.roster-tile[data-blue=true]{box-shadow:inset 0 -3px var(--blue)}
+.roster-tile[aria-pressed=true]{background:#3a2c22;outline:1px solid var(--gold);outline-offset:-2px}
+.select-footer{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px}
+#confirmRoster{flex:1 1 210px;background:var(--gold);color:#1a120c;font-family:"Barlow Condensed",Impact,sans-serif;font-size:24px;font-weight:800}
+#confirmRoster:disabled{opacity:.45;cursor:default}
+@media(max-width:480px){.roster-grid{grid-template-columns:repeat(2,minmax(0,1fr));max-height:40vh}.select-duel{gap:5px}.select-duel .vs{font-size:20px}.select-corner{padding:6px}}
+</style>
+<section id="characterSelect" class="wrap" aria-labelledby="selectTitle">
+  <div class="select-heading"><h2 id="selectTitle" tabindex="-1">CHOOSE YOUR COMBATANTS</h2><p>Select a corner, then choose a fighter or creature from the roster.</p></div>
+  <div class="select-duel">
+    <button type="button" class="select-corner r" id="pickRed" aria-pressed="true"><strong>Red corner · 01</strong><canvas id="portraitR" width="320" height="200" aria-hidden="true"></canvas><span class="select-name" id="pickNameR"></span><small id="pickStatsR"></small></button>
+    <div class="vs">VS</div>
+    <button type="button" class="select-corner b" id="pickBlue" aria-pressed="false"><strong>Blue corner · 02</strong><canvas id="portraitB" width="320" height="200" aria-hidden="true"></canvas><span class="select-name" id="pickNameB"></span><small id="pickStatsB"></small></button>
+  </div>
+  <div class="select-tools"><input type="search" id="rosterSearch" placeholder="Search names, weapons, roster…" aria-label="Search roster"><select id="rosterFilter" aria-label="Filter roster"><option value="all">All combatants</option><option value="fighter">Fighters</option><option value="beast">Creatures</option><option value="custom">Saved / imported</option></select></div>
+  <p id="rosterStatus" role="status" style="font-size:13px;color:var(--dim);margin:4px 0"></p>
+  <div class="roster-grid" id="rosterGrid" role="group" aria-label="Available combatants"></div>
+  <div class="select-footer"><button type="button" id="confirmRoster">ENTER THE ARENA</button><button type="button" id="manageRoster" aria-expanded="false" aria-controls="rosterEditor">Manage roster</button></div>
+  <p style="font-size:13px;color:var(--dim);margin:8px 0">Confirm both corners to configure equipment, fighting styles, terrain and match rules before ringing the bell.</p>
+</section>
+<main class="wrap" id="arenaScreen" hidden>
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin:8px 0"><button type="button" id="returnSelect">Change combatants</button><small style="color:var(--dim)">Match setup</small></div>
   <nav class="setup-tabs" role="tablist" aria-label="Arena setup">
     <button type="button" role="tab" id="tabArena" aria-selected="true" aria-controls="panelArena">Arena setup</button>
     <button type="button" role="tab" id="tabStyles" aria-selected="false" aria-controls="panelStyles">Fighting styles</button>
@@ -152,7 +192,7 @@ canvas{display:block;width:100%;height:auto;aspect-ratio:16/10}
 .cmp td:first-child{text-align:left;color:var(--dim)}
 .cmp .w{color:var(--gold);font-weight:600}
 </style>
-<section class="wrap cols">
+<section class="wrap cols" id="arenaReports" hidden>
   <div class="card">
     <h2>Fight log</h2>
     <ul id="log"><li>Pick two fighters and ring the bell.</li></ul>
@@ -184,7 +224,7 @@ canvas{display:block;width:100%;height:auto;aspect-ratio:16/10}
 .ed .note{color:var(--dim);font-size:14px;margin:6px 0 0}
 #hpPrev{color:var(--gold);font-weight:600}
 </style>
-<section class="wrap ed">
+<section class="wrap ed" id="rosterEditor" hidden>
   <div class="card" style="margin-bottom:16px">
     <h2>Bring in characters from the creators</h2>
     <p class="note">The six canon profiles from the Master Creator are already in the list. To add your own saved characters:</p>
@@ -1421,7 +1461,7 @@ function syncCorner(side){setCls('cls'+side,byId($('sel'+side).value));syncWeapo
 const defCls=()=>{syncCorner('R');syncCorner('B');};
 
 /* ---------- canvas ---------- */
-const cv=$('cv'),ctx=cv.getContext('2d');
+const cv=$('cv');let ctx=cv.getContext('2d');
 let k=1,dpr=1,bg=null,arcadeBg=null,arcadeBgKey='',viewMode='arena',arcadeDetailPass=false;
 const COL=['#e0452b','#3d8bfd'];
 // AA-C11: visual dimensions, separate from simulation size and hit/reach rules.
@@ -3054,6 +3094,7 @@ function changed(){
   updateMatchupStatus();$('rule').textContent=RULES[$('mtype').value];
   try{setHud();tape();refreshPreview();render();}catch(e){$('matchupStatus').textContent='Lineup error: '+(e&&e.message||String(e));console.error(e);}
   $('oddsOut').innerHTML='<p>Runs the same matchup 500 times in an instant and counts who walks out.</p>';
+  if(!$('characterSelect').hidden)refreshCharacterSelect();
 }
 function updateMatchupStatus(){
   const a=byId($('selR').value),b=byId($('selB').value);
@@ -3147,6 +3188,72 @@ $('eDel').addEventListener('click',()=>{
   fillSelects();defCls();changed();$('eMsg').textContent=`${f.name} deleted.`;
 });
 
+/* AA-C24: opening character selection. The actual existing corner controls
+   remain the single source of truth for selections and saved roster entries. */
+let activePick='R';
+function rosterPortrait(p,canvas){
+ const g=canvas.getContext('2d');if(!g)return;
+ const width=canvas.width,height=canvas.height,priorCtx=ctx,priorMatch=match,priorDetail=arcadeDetailPass,priorSegments=exchangeSegments;
+ g.setTransform(1,0,0,1,0,0);
+ const bg=g.createLinearGradient(0,0,0,height);bg.addColorStop(0,p?.side===0?'#442b26':'#263747');bg.addColorStop(1,'#151419');g.fillStyle=bg;g.fillRect(0,0,width,height);
+ g.fillStyle='rgba(205,188,156,.12)';g.fillRect(0,height*.85,width,height*.15);
+ if(!p||!previewMatch)return;
+ const v=visualScale(p),dim=visualDimensions(p.d),heightFit=visualHeight(p)*1.16,widthFit=Math.max(v.height*1.25,dim.length?dim.length*scalePercent(p.side)*1.04:0),z=Math.min(3.8,(height*.75)/Math.max(1,heightFit),(width*.84)/Math.max(1,widthFit));
+ g.save();try{
+  ctx=g;match=previewMatch;arcadeDetailPass=true;exchangeSegments=[];
+  g.translate(width*.5,height*.84);g.scale(z,z);g.translate(-p.x,-p.y);
+  fighter(p);
+ }finally{ctx=priorCtx;match=priorMatch;arcadeDetailPass=priorDetail;exchangeSegments=priorSegments;g.restore();}
+}
+function refreshCharacterSelect(portraits=true){
+ const a=byId($('selR').value),b=byId($('selB').value);
+ for(const [side,def,i] of [['R',a,0],['B',b,1]]){
+  $('pickName'+side).textContent=def?.name||'Choose combatant';
+  const gear=def?W[def.weapon]?.n||'Original gear':'';
+  $('pickStats'+side).textContent=def?gear+' · '+f2(hpOf(def.stats))+' HP'+(def.beast?' · Creature':''):'No selection';
+  if(portraits)rosterPortrait(previewMatch?.f[i],$('portrait'+side));
+ }
+ $('pickRed').setAttribute('aria-pressed',String(activePick==='R'));$('pickBlue').setAttribute('aria-pressed',String(activePick==='B'));
+ const filter=$('rosterFilter').value,query=$('rosterSearch').value.trim().toLowerCase();
+ const entries=all().filter(f=>(filter==='all'||filter==='beast'&&f.beast||filter==='fighter'&&!f.beast||filter==='custom'&&f.custom)&&(!query||[f.name,f.full,f.src,W[f.weapon]?.n,Array.isArray(f.cls)?f.cls.join(' '):f.cls].join(' ').toLowerCase().includes(query)));
+ $('rosterStatus').textContent=(activePick==='R'?'Red':'Blue')+' corner selecting · '+entries.length+' of '+all().length+' combatants';
+ $('rosterGrid').innerHTML=entries.length?entries.map(f=>{
+  const red=a?.id===f.id,blue=b?.id===f.id,chosen=activePick==='R'?red:blue;
+  const kind=f.beast?'Creature':f.custom?'Saved / imported':'Fighter';
+  return '<button type="button" class="roster-tile" data-roster-id="'+esc(f.id)+'" data-red="'+red+'" data-blue="'+blue+'" aria-pressed="'+chosen+'"><small>'+esc(kind)+'</small><strong>'+esc(f.name)+'</strong><small>'+esc(W[f.weapon]?.n||'Original gear')+' · '+esc(f2(hpOf(f.stats)))+' HP</small><span class="roster-badges">'+(red?'RED ':'')+(blue?'BLUE':'')+'</span></button>';
+ }).join(''):'<p style="color:var(--dim);grid-column:1/-1">No combatants match this filter.</p>';
+ $('confirmRoster').disabled=!a||!b;
+}
+function pickCorner(side){activePick=side;refreshCharacterSelect(false);}
+function selectRosterEntry(id){
+ if(!byId(id))return false;
+ const side=activePick;
+ if($('sel'+side).value!==id){if(!selectCorner(side,id))return false;syncCorner(side);if(side==='R')activePick='B';changed();}
+ else{if(side==='R')activePick='B';refreshCharacterSelect(false);}
+ return true;
+}
+function openCharacterSelect(){
+ // An active bout ends when leaving the arena; roster and loadout settings remain.
+ $('arenaScreen').hidden=true;$('arenaReports').hidden=true;$('characterSelect').hidden=false;$('rosterEditor').hidden=true;
+ $('manageRoster').setAttribute('aria-expanded','false');activePick='R';changed();
+ if(typeof $('selectTitle').focus==='function')$('selectTitle').focus();
+ if(typeof window.scrollTo==='function')window.scrollTo(0,0);
+}
+function enterSelectedArena(){
+ if(!byId($('selR').value)||!byId($('selB').value))return;
+ $('characterSelect').hidden=true;$('arenaScreen').hidden=false;$('arenaReports').hidden=false;$('rosterEditor').hidden=false;
+ showSetupTab(false);size();changed();
+ if(typeof $('returnSelect').focus==='function')$('returnSelect').focus();
+ if(typeof window.scrollTo==='function')window.scrollTo(0,0);
+}
+$('pickRed').addEventListener('click',()=>pickCorner('R'));
+$('pickBlue').addEventListener('click',()=>pickCorner('B'));
+$('rosterSearch').addEventListener('input',()=>refreshCharacterSelect(false));
+$('rosterFilter').addEventListener('change',()=>refreshCharacterSelect(false));
+$('rosterGrid').addEventListener('click',e=>{const tile=e.target.closest('[data-roster-id]');if(tile)selectRosterEntry(tile.dataset.rosterId);});
+$('confirmRoster').addEventListener('click',enterSelectedArena);
+$('returnSelect').addEventListener('click',openCharacterSelect);
+$('manageRoster').addEventListener('click',()=>{const editor=$('rosterEditor');editor.hidden=!editor.hidden;$('manageRoster').setAttribute('aria-expanded',String(!editor.hidden));if(!editor.hidden&&typeof editor.scrollIntoView==='function')editor.scrollIntoView({block:'start'});});
 defCls();size();changed();loadArenaAssets();
 }
 </script>
