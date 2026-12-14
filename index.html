@@ -180,7 +180,7 @@ canvas{display:block;width:100%;height:auto;aspect-ratio:16/10}
   <h3>Create your fighter</h3>
   <label for="storyName">Name</label><input id="storyName" maxlength="48" placeholder="Your fighter's name" autocomplete="off">
   <div class="story-budget" id="storyPoints" role="status"></div><div id="storyStats" class="story-stat-grid"></div>
-  <p class="story-muted">2–8 per attribute. Mana is unavailable in this martial tournament.</p>
+  <p class="story-muted">Each active attribute starts at 5. Add seven bonus points across your attributes (maximum 8 each). Mana is unavailable in this martial tournament.</p>
   <h3>Equipment shop</h3><div class="story-budget" id="storyMoney" role="status"></div>
   <label for="storyWeapon">Weapon</label><select id="storyWeapon"></select>
   <label for="storyArmour">Armour</label><select id="storyArmour"></select>
@@ -1614,12 +1614,12 @@ function resolve(me,op,m,isCounter){
 }
 
 /* AA-C31: non-canon storyline and actual elimination bracket. */
-const TOUR_POINTS=45,TOUR_CROWNS=100;
+const TOUR_BASE=5,TOUR_BONUS=7,TOUR_POINTS=TOUR_BASE*9+TOUR_BONUS,TOUR_CROWNS=100;
 const TOUR_PRICES={fists:0,knuckles:18,short:20,knife:25,daggers:42,shortsword:40,sword:50,blades:68,thrust:65,heavy:48,axe:58,greatsword:72,spear:55,polesword:70,chain:45};
 const TOUR_ARMOUR=[0,25,50,80],TOUR_ROUNDS=['Round of 16','Quarterfinal','Semifinal','Final'],TOUR_PURSES=[15,30,60,150];
 function tournamentBuild(data){
  const stats=data.stats,weapon=data.weapon,armour=data.armour,name=String(data.name||'').trim(),style=disciplineChoice({id:data.discipline,skill:60});
- if(!name||name.length>48||!Array.isArray(stats)||stats.length!==10||stats.some((v,i)=>!Number.isInteger(v)||(i===8?v!==0:v<2||v>8))||stats.reduce((a,b)=>a+b,0)!==TOUR_POINTS)throw Error('Enter a name and allocate all 45 points (2–8 per attribute, mana locked at 0).');
+ if(!name||name.length>48||!Array.isArray(stats)||stats.length!==10||stats.some((v,i)=>!Number.isInteger(v)||(i===8?v!==0:v<TOUR_BASE||v>8))||stats.reduce((a,b)=>a+b,0)!==TOUR_POINTS)throw Error('Enter a name and distribute all seven bonus points (5–8 per attribute, mana locked at 0).');
  if(!Object.prototype.hasOwnProperty.call(TOUR_PRICES,weapon)||!Number.isInteger(armour)||armour<0||armour>3)throw Error('Choose valid tournament equipment.');
  const cost=TOUR_PRICES[weapon]+TOUR_ARMOUR[armour];if(cost>TOUR_CROWNS)throw Error('Equipment exceeds your 100 crowns.');
  if(data.discipline&&(!style||!disciplineCompatible(style.id,weapon)))throw Error('Select a compatible fighting style.');
@@ -3923,7 +3923,7 @@ $('manageRoster').addEventListener('click',()=>{const editor=$('rosterEditor');e
 function storyForm(){return {name:$('storyName').value,stats:STATS.map((_,i)=>Number($('tourStat'+i).value)),weapon:$('storyWeapon').value,armour:Number($('storyArmour').value),discipline:$('storyDiscipline').value};}
 function storyBudget(){
  const d=storyForm(),remaining=TOUR_POINTS-d.stats.reduce((a,b)=>a+b,0),money=TOUR_CROWNS-TOUR_PRICES[d.weapon]-TOUR_ARMOUR[d.armour];
- $('storyPoints').textContent=remaining+' / '+TOUR_POINTS+' stat points remaining';$('storyMoney').textContent=money+' / '+TOUR_CROWNS+' crowns remaining';
+ $('storyPoints').textContent=remaining+' / '+TOUR_BONUS+' bonus points remaining';$('storyMoney').textContent=money+' / '+TOUR_CROWNS+' crowns remaining';
  let error='';try{tournamentBuild(d);}catch(e){error=e.message;}$('storyError').textContent=error;$('storyBegin').disabled=!!error;
 }
 function storyStyles(){
@@ -3987,7 +3987,7 @@ function recordStoryBout(){
  const saved=saveTournament();$('storyFightStatus').textContent=(tournament.status==='champion'?'Champion!':h.won?'Round won · '+h.purse+' crowns earned':'Eliminated')+(saved?'':' · Save unavailable');
  $('storyReturn').disabled=false;$('go').disabled=true;$('go').textContent='Bout complete';
 }
-$('storyStats').innerHTML=STATS.map((n,i)=>'<label>'+esc(n)+'<input id="tourStat'+i+'" type="number" min="'+(i===8?0:2)+'" max="'+(i===8?0:8)+'" step="1" value="'+(i===8?0:5)+'" '+(i===8?'disabled':'')+' inputmode="numeric"></label>').join('');
+$('storyStats').innerHTML=STATS.map((n,i)=>'<label>'+esc(n)+'<input id="tourStat'+i+'" type="number" min="'+(i===8?0:TOUR_BASE)+'" max="'+(i===8?0:8)+'" step="1" value="'+(i===8?0:TOUR_BASE)+'" '+(i===8?'disabled':'')+' inputmode="numeric"></label>').join('');
 $('storyWeapon').innerHTML=Object.entries(TOUR_PRICES).map(([k,v])=>'<option value="'+k+'">'+esc(W[k].n)+' · '+v+' crowns</option>').join('');
 $('storyWeapon').value='knife';$('storyArmour').innerHTML=TOUR_ARMOUR.map((v,i)=>'<option value="'+i+'">'+ARM[i].n+' · '+v+' crowns</option>').join('');$('storyArmour').value='1';
 $('storyName').addEventListener('input',storyBudget);$('storyStats').addEventListener('input',storyBudget);$('storyArmour').addEventListener('change',storyBudget);$('storyWeapon').addEventListener('change',storyStyles);$('storyDiscipline').addEventListener('change',storyBudget);
