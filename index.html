@@ -29,7 +29,7 @@ header p{margin:4px 0 0;color:var(--dim);font-size:15px}
 </style>
 <header class="wrap">
   <h1>The Crucible · fight simulator</h1>
-  <small style="color:var(--gold)">CURRENT BUILD · Physical Damage 01</small>
+  <small style="color:var(--gold)">CURRENT BUILD · Combat Readability 01</small>
   <p>Ashmere · Year 755. Put two fighters in, ring the bell, and let their stats fight it out.</p>
 </header>
 
@@ -91,6 +91,7 @@ canvas{display:block;width:100%;height:auto;aspect-ratio:16/10}
     <select id="ground" aria-label="Ground"><option value="arena">Ground: arena, open sand</option><option value="ruin">Ground: arena, the Ruin</option><option value="field">Ground: field, forest</option></select>
     <label class="tog"><input type="checkbox" id="learnOn" checked> Fighters learn</label>
     <label class="tog"><input type="checkbox" id="articulate" checked> Enhanced animation</label>
+    <label class="tog"><input type="checkbox" id="readability" checked> Combat cues</label>
     <label class="tog"><input type="checkbox" id="physical" checked> Physical damage &amp; disarm</label>
     <select id="mtype" aria-label="Match type"><option value="filed">Match: gear as filed</option><option value="nomagic">Match: as equipped, no guns or magic</option><option value="condemned">Match: Condemned Slot</option><option value="bare">Match: bare hands</option></select>
   </div>
@@ -612,7 +613,7 @@ function dropHeld(f,m){
   m.dropped.push(item);f.missingGear.push(k);f.disarms++;
   refreshGear(f);f.act=null;f.sp=false;f.swapAtk=false;f.swapTo=null;f.state='idle';f.t=0;f.holdT=null;f.cd=Math.max(f.cd,.6);
   m.log(f.nm+' drops '+w.n+' and switches to '+W[f.wk].n+'.',f.side,true);
-  m.fx('condition',f,0,null,{text:'DISARMED'});
+  m.fx('condition',f,0,null,{text:'DISARMED',event:'drop',item});
   return true;
 }
 function recoverHeld(f,m){
@@ -621,7 +622,7 @@ function recoverHeld(f,m){
     if(item.picked||item.owner!==f||m.time<item.ready||Math.hypot(f.x-item.x,f.y-item.y)>22)continue;
     item.picked=true;f.missingGear=f.missingGear.filter(k=>k!==item.wk);refreshGear(f);
     m.log(f.nm+' recovers '+W[item.wk].n+'.',f.side,true);
-    m.fx('condition',f,0,null,{text:'RECOVERED'});break;
+    m.fx('condition',f,0,null,{text:'RECOVERED',event:'pickup',item});break;
   }
 }
 function physicalImpact(me,op,m,r,act){
@@ -633,7 +634,7 @@ function physicalImpact(me,op,m,r,act){
       if(possible.length){
         const k=possible[Math.floor(Math.random()*possible.length)];op.condition[k]++;
         m.log(op.nm+' · '+DAMAGE_NAMES[k]+': '+DAMAGE_LEVELS[op.condition[k]]+'.',op.side,true);
-        m.fx('condition',op,0,null,{text:DAMAGE_NAMES[k].toUpperCase()+' '+DAMAGE_LEVELS[op.condition[k]].toUpperCase()});
+        m.fx('condition',op,0,null,{text:DAMAGE_NAMES[k].toUpperCase()+' '+DAMAGE_LEVELS[op.condition[k]].toUpperCase(),event:'injury',zone:k,level:op.condition[k]});
       }
     }
   }
@@ -973,7 +974,7 @@ function resolve(me,op,m,isCounter){
   const r=calc(me,op,null,mult*(amb?1.3:1),sp,act);
   me.src=amb?'ambush':isCounter?'counter':sp?'special':ranged?'ranged':act?'skill':'melee';
   if(sp)me.mana-=me.spCost;
-  m.fx(sp||ranged?'blast':'hit',op,r.dmg,me);
+  m.fx(sp||ranged?'blast':'hit',op,r.dmg,me,{crit:r.crit});
   let line;
   if(sp)line=`${A_} unloads ${me.d.special||'a mana-charged strike'} — it lands on ${B_} for ${f2(r.dmg)}.`;
   else if(act){
@@ -1006,7 +1007,7 @@ function resolve(me,op,m,isCounter){
   if(act&&act.type==='multi'){
     const n=/three|flurry|barrage|torrent|cyclone|whirlwind|overpower|strafe/i.test(act.n)?2:1;
     for(let i=0;i<n&&!m.over;i++){
-      if(Math.random()<hc){const r2=calc(me,op,null,.6,false,null);m.log(`And again — ${f2(r2.dmg)}.`,me.side);m.fx('hit',op,r2.dmg,me);if(land(me,op,m,r2.dmg))return;physicalImpact(me,op,m,r2,null);}
+      if(Math.random()<hc){const r2=calc(me,op,null,.6,false,null);m.log(`And again — ${f2(r2.dmg)}.`,me.side);m.fx('hit',op,r2.dmg,me,{crit:r2.crit});if(land(me,op,m,r2.dmg))return;physicalImpact(me,op,m,r2,null);}
       else m.log(`The follow-up finds nothing.`,me.side);
     }
   }
@@ -1209,6 +1210,67 @@ const ro=new ResizeObserver(()=>{size();if(!running)render();});ro.observe(cv);
 /* ---------- state ---------- */
 let match=null,running=false,paused=false,speed=1,last=0,parts=[],stains=[],logN=0;
 const logEl=$('log');
+// Independent presentation clock and event cache: no RNG, stats, action timings or movement changes.
+let cueClock=0,cueCache=new WeakMap(),cueDrops=new WeakMap();
+function cuesOn(){return $('readability').checked;}
+function cueState(p){let c=cueCache.get(p);if(!c){c={};cueCache.set(p,c);}return c;}
+function cueEnvelope(e,duration){return e?Math.max(0,Math.min(1,1-(cueClock-e.at)/duration)):0;}
+function noteCue(kind,p,dmg,src,extra){
+  if(!p)return;
+  const c=cueState(p);
+  if(kind==='hit'||kind==='blast'){
+    c.hit={at:cueClock,crit:!!(extra&&extra.crit),strength:Math.max(.25,Math.min(1,dmg/Math.max(1,p.max)*5)),dir:src?src.f:1};
+    if(src)cueState(src).strike={at:cueClock};
+    if(c.hit.crit)c.critical={at:cueClock};
+  }else if(kind==='condition'&&extra){
+    const e={at:cueClock,text:extra.text,zone:extra.zone,level:extra.level,item:extra.item};
+    if(extra.event==='drop'){c.drop=e;if(extra.item)cueDrops.set(extra.item,{at:cueClock});}
+    if(extra.event==='pickup'){c.pickup=e;if(extra.item)cueDrops.set(extra.item,{pickup:cueClock});}
+    if(extra.event==='injury')c.injury=e;
+  }
+}
+function cuePose(p,P,face){
+  if(!cuesOn()||p.down)return {recoil:0,pick:0};
+  const c=cueCache.get(p)||{},hit=cueEnvelope(c.hit,c.hit&&c.hit.crit?.46:.27),drop=cueEnvelope(c.drop,.60),pick=cueEnvelope(c.pickup,.52),inj=cueEnvelope(c.injury,.75);
+  const k=hit*(c.hit&&c.hit.crit?1.25:1)*(c.hit?c.hit.strength:0);
+  P.lean-=k*.32;P.head-=k*.30;P.dx-=k*3;
+  if(drop){P.uF+=(.2-P.uF)*drop*.85;P.fF+=(.5-P.fF)*drop*.8;P.uB+=(.8-P.uB)*drop*.4;P.lean-=drop*.14;}
+  const bend=pick?Math.sin(Math.PI*pick):0;
+  P.lean+=bend*.72;P.uF+=(1.35-P.uF)*bend;P.fF+=(1.48-P.fF)*bend;
+  if(inj&&c.injury){const z=c.injury.zone;if(z==='head')P.head+=Math.sin(cueClock*19)*inj*.28;else if(z==='torso')P.lean+=inj*.2;else if(z==='armF')P.fF+=(1.45-P.fF)*inj*.65;else if(z==='armB')P.fB+=(1.45-P.fB)*inj*.65;else P.lean+=inj*.12;}
+  return {recoil:k*(c.hit?c.hit.dir:face),pick:bend};
+}
+function cueLabel(text,x,y,color,alpha=1,size=12){
+  ctx.save();ctx.globalAlpha=alpha;ctx.font='800 '+size+'px "Barlow Condensed",sans-serif';ctx.textAlign='center';ctx.lineWidth=3;ctx.strokeStyle='#160e0a';ctx.strokeText(text,x,y);ctx.fillStyle=color;ctx.fillText(text,x,y);ctx.restore();
+}
+function drawCombatCue(p){
+  if(!cuesOn()||p.fled)return;
+  const H=56*p.sz*1.3,c=cueCache.get(p)||{},x=p.x,y=p.y;
+  const hit=cueEnvelope(c.hit,c.hit&&c.hit.crit?.5:.28),crit=cueEnvelope(c.critical,.95),drop=cueEnvelope(c.drop,.95),pick=cueEnvelope(c.pickup,.8),inj=cueEnvelope(c.injury,1.25);
+  ctx.save();
+  if(!p.down&&p.state==='wind'){
+    const q=1-Math.max(0,Math.min(1,p.t/Math.max(.01,p.wdur)));
+    ctx.globalAlpha=.55;ctx.strokeStyle=COL[p.side];ctx.lineWidth=2.5;ctx.beginPath();ctx.ellipse(x,y,H*.31,H*.10,0,Math.PI,Math.PI+Math.PI*q);ctx.stroke();
+    cueLabel('WIND-UP',x,y-H-8,'#ffdf93',.9,10);
+  }
+  if(hit>0){ctx.globalAlpha=hit*.75;ctx.strokeStyle=c.hit.crit?'#ffd473':'#fff3df';ctx.lineWidth=c.hit.crit?3:1.5;ctx.beginPath();ctx.arc(x,y-H*.58,H*(.17+(1-hit)*.28),0,Math.PI*2);ctx.stroke();}
+  if(crit>0){cueLabel('CRITICAL!',x,y-H-25-(1-crit)*9,'#ffcb65',Math.min(1,crit*3),17);}
+  if(drop>0)cueLabel('DISARMED',x,y-H-43,'#ff956e',Math.min(1,drop*3),13);
+  if(pick>0)cueLabel('RECOVERED',x,y-H-43,'#a4ebaf',Math.min(1,pick*3),13);
+  if(inj>0&&c.injury)cueLabel(c.injury.text,x,y-H-59,'#ffd19a',Math.min(1,inj*3),11);
+  if(!p.down&&p.stun>.12)cueLabel('STAGGERED',x,y+18,'#f7ce78',.9,11);
+  ctx.restore();
+}
+function drawDroppedItem(item){
+  const v=cueDrops.get(item);
+  if(item.picked&&(!cuesOn()||!v||v.pickup===undefined||cueClock-v.pickup>.52))return;
+  let t=cuesOn()&&v&&v.at!==undefined?Math.max(0,Math.min(1,(cueClock-v.at)/.6)):animClamp((match.time-item.at)/.45);
+  let x=item.fromX+(item.x-item.fromX)*t,y=item.fromY+(item.y-item.fromY)*t-Math.sin(Math.PI*t)*20,ang=item.angle+(1-t)*8*item.owner.f;
+  if(item.picked){const q=animClamp((cueClock-v.pickup)/.52),h=handPos(item.owner);x=item.x+(h[0]-item.x)*ease(q);y=item.y+(h[1]-item.y)*ease(q);ang=item.angle*(1-q);}
+  ctx.save();ctx.globalAlpha=.92;
+  if(!item.picked&&t>=1&&cuesOn()){ctx.strokeStyle='#e8c580';ctx.lineWidth=1.5;ctx.beginPath();ctx.ellipse(x,y,14,5,0,0,Math.PI*2);ctx.stroke();}
+  drawWeapon(item.wk,x,y,ang,.85);ctx.restore();
+}
 function addLog(text,side,big){
   if(!match)return;
   const t=match.time,mm=Math.floor(t/60),ss=String(Math.floor(t%60)).padStart(2,'0');
@@ -1236,6 +1298,7 @@ function elemCol(n,src){
 function callout(p,text,c){const n=parts.filter(q=>q.text&&q.who===p&&q.life>.5).length;parts.push({text,who:p,x:p.x,y:p.y-56*p.sz*1.3*1.15-6-n*15,life:1.3,c});}
 function handPos(p){const H=56*p.sz*1.3;return [p.x+p.f*H*.36,p.y-H*.62];}
 function addFx(kind,p,dmg,src,extra){
+  noteCue(kind,p,dmg,src,extra);
   const hy=p.y-56*p.sz*.65;
   if(kind==='condition'){callout(p,extra.text,'#ffc775');return;}
   if(kind==='hit'||kind==='blast'){
@@ -1277,7 +1340,7 @@ function addFx(kind,p,dmg,src,extra){
 function start(){
   const a=byId($('selR').value),b=byId($('selB').value);
   if(!a||!b)return;
-  logEl.innerHTML='';logN=0;parts=[];stains=[];
+  logEl.innerHTML='';logN=0;parts=[];stains=[];cueClock=0;cueCache=new WeakMap();cueDrops=new WeakMap();
   freshMap();
   match=newMatch(a,b,Object.assign(opts(),{map:CURMAP}),{log:addLog,fx:addFx});
   const nB=match.n;addLog(nB>1?`The gate drops. ${a.name} in red; ${nB} ${b.plural||b.name+'s'} come out of the blue gate. ${f2(match.f[0].max)} HP against ${f2(match.f.slice(1).reduce((t,f)=>t+f.max,0))} between them.`:`The gate drops. ${a.name} in red, ${b.name} in blue. ${f2(match.f[0].max)} HP against ${f2(match.f[1].max)}.`,-1,true);
@@ -1291,6 +1354,7 @@ function loop(now,token){
   if(!running||token!==arenaRunToken)return;
   const real=Math.min(.05,(now-last)/1000);last=now;
   if(!paused){
+    cueClock+=real;
     let dt=real*speed;
     while(dt>0&&!match.over){const s=Math.min(dt,1/60);step(match,s);dt-=s;}
     updParts(real*Math.min(speed,2));
@@ -1358,13 +1422,14 @@ function render(){
   ctx.globalAlpha=1;
   const map=match?match.map:CURMAP,obs=map?map.obs:[];
   if(!match){[...obs].sort((a,b)=>a.y-b.y).forEach(o=>drawOb(o,[]));idleText();return;}
-  for(const item of match.dropped||[]){if(item.picked)continue;const t=animClamp((match.time-item.at)/.45),x=item.fromX+(item.x-item.fromX)*t,y=item.fromY+(item.y-item.fromY)*t-Math.sin(Math.PI*t)*12;ctx.save();ctx.globalAlpha=.85;drawWeapon(item.wk,x,y,item.angle+(1-t)*5,.75);ctx.restore();}
+  for(const item of match.dropped||[])drawDroppedItem(item);
   const items=[...match.f.map(p=>({y:p.y,p})),...obs.map(o=>({y:o.y,o}))].sort((a,b)=>a.y-b.y);
   {const lim=match.limit||240,left=Math.max(0,lim-match.time),mm=Math.floor(left/60),ss=String(Math.floor(left%60)).padStart(2,'0');
    const ot=match.ot,txt=(ot?'OT ':'')+mm+':'+ss;ctx.font='800 22px "Barlow Condensed",Impact,sans-serif';ctx.textAlign='center';
    ctx.fillStyle='rgba(10,6,4,.65)';const w=ctx.measureText(txt).width+18;ctx.fillRect(400-w/2,map&&map.kind==='field'?8:86,w,28);
    ctx.fillStyle=ot?'#ff6a3d':left<30?'#f0b43c':'#f3e7d8';ctx.fillText(txt,400,(map&&map.kind==='field'?8:86)+21);}
   for(const it of items){if(it.p)fighter(it.p);else drawOb(it.o,match.f);}
+  for(const p of match.f)drawCombatCue(p);
   for(const p of parts){
     ctx.globalAlpha=Math.max(0,Math.min(1,p.life*2.5));
     if(p.toss){const x=p.x+(p.tx-p.x)*p.t,y=p.y+(p.ty-p.y)*p.t-Math.sin(Math.PI*p.t)*20;ctx.save();ctx.translate(x,y);ctx.rotate(p.t*14*p.f);drawWeapon(p.wk,-6,0,0,1);ctx.restore();continue;}
@@ -1617,8 +1682,9 @@ function articulatedFighter(p){
   if(p.buffT>0){ctx.fillStyle='rgba(255,90,40,.18)';ctx.beginPath();ctx.ellipse(p.x,p.y-H*.5,H*.42,H*.62,0,0,7);ctx.fill();}
   if(p.wardT>0){ctx.strokeStyle='rgba(159,215,255,.7)';ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(p.x,p.y-H*.5,H*.45,H*.65,0,0,7);ctx.stroke();}
   const motion=articulatedPose(p,T,H),{P,gait,dir,face,turn,weight}=motion;
+  const cue=cuePose(p,P,face);
   const hq=(T-(p.hopAt||-9))/(p.hopDur||.3),lift=hq>=0&&hq<1&&!p.down?Math.sin(Math.PI*hq)*H*.24:0;
-  ctx.save();if(p.hidT>.8&&!p.down)ctx.globalAlpha=.5;ctx.translate(p.x,p.y-lift);ctx.scale(face*turn,1);
+  ctx.save();if(p.hidT>.8&&!p.down)ctx.globalAlpha=.5;ctx.translate(p.x+cue.recoil*H*.035,p.y-lift);ctx.scale(face*turn,1);
   let fall=0,rotation=0;
   if(p.down){fall=ease((T-p.downAt)/.68);rotation=-fall*1.48;const limp={lean:-.08,head:-.3,tF:1.05,sF:1.85,tB:1.85,sB:1.38,uF:2.4,fF:2.6,uB:2.8,fB:3};Object.assign(P,lerpP(P,withP(P,limp),fall));}
   else if(p.upAt&&T-p.upAt<.9){const q=T-p.upAt;fall=q<.35?ease(q/.35):1-ease((q-.35)/.55);rotation=-fall*1.1;}
@@ -1627,7 +1693,7 @@ function articulatedFighter(p){
   // legs
   const vert=(t,sn)=>L.th*Math.sin(t)+L.sh*Math.sin(sn);
   const originalHip=-Math.max(vert(P.tF,P.sF),vert(P.tB,P.sB));
-  const hipY=originalHip*(1-gait)+(-H*.425+Math.cos(motion.v.phase*4*PI)*H*.010)*gait,hipX=P.dx*s;
+  const hipY=originalHip*(1-gait)+(-H*.425+Math.cos(motion.v.phase*4*PI)*H*.010)*gait+cue.pick*H*.12,hipX=P.dx*s;
   const hipF=[hipX+1.15*s,hipY],hipB=[hipX-1.15*s,hipY];
   const localF=pt(hipF[0],hipF[1],P.tF,L.th),localB=pt(hipB[0],hipB[1],P.tB,L.th);
   const endF=pt(localF[0],localF[1],P.sF,L.sh),endB=pt(localB[0],localB[1],P.sB,L.sh);
@@ -1678,9 +1744,9 @@ function articulatedFighter(p){
   if(twoHand)seg([shB,elB,haB],lw,col);
   seg([shF,elF,haF],lw,col);
   ctx.fillStyle=col;[haF,haB].forEach(h=>{ctx.beginPath();ctx.arc(h[0],h[1],lw*.75,0,7);ctx.fill();});
-  if(p.condition){const spots={head:hd,torso:waist,armF:elF,armB:elB,legF:kneeF,legB:kneeB};for(const k of DAMAGE_ZONES){const level=p.condition[k];if(level)jointMark(spots[k][0],spots[k][1],Math.max(2,lw*.65),['','#ecc06d','#d87c4b','#a64640'][level]);}}
+  if(p.condition){const spots={head:hd,torso:waist,armF:elF,armB:elB,legF:kneeF,legB:kneeB};for(const k of DAMAGE_ZONES){const level=p.condition[k];if(level){const p0=spots[k];jointMark(p0[0],p0[1],Math.max(2,lw*.85),['','#ecc06d','#d87c4b','#a64640'][level]);if(cuesOn()){ctx.strokeStyle=['','#ecc06d','#d87c4b','#a64640'][level];ctx.lineWidth=1;ctx.beginPath();ctx.arc(p0[0],p0[1],Math.max(4,lw*1.35),0,Math.PI*2);ctx.stroke();}}}}
   // A small joint highlight helps the limbs read at arena scale.
-  if(!p.down){for(const q of [kneeF,elF,footF])jointMark(q[0],q[1],Math.max(.8,lw*.43),col);}
+  if(!p.down){for(const [q,k] of [[kneeF,'legF'],[elF,'armF'],[footF,'legF']])if(!injuryLevel(p,k))jointMark(q[0],q[1],Math.max(.8,lw*.43),col);}
   ctx.restore();
 }
 function drawBeast(p,T){
@@ -1812,6 +1878,7 @@ const freshMap=()=>{CURMAP=genMap($('ground').value);MAP=CURMAP;size();};
 const clsVal=(sel,f)=>$(sel).value==='@built'?f.cls:$(sel).value;
 $('go').addEventListener('click',start);
 $('articulate').addEventListener('change',render);
+$('readability').addEventListener('change',render);
 $('physical').addEventListener('change',changed);
 $('pause').addEventListener('click',()=>{if(!running)return;paused=!paused;$('pause').textContent=paused?'Resume':'Pause';});
 $('speed').addEventListener('click',e=>{const bt=e.target.closest('button');if(!bt)return;speed=+bt.dataset.v;for(const x of $('speed').children)x.setAttribute('aria-pressed',x===bt);});
