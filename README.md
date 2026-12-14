@@ -2,6 +2,10 @@
 
 Standalone browser-based Ashfall simulation workspace, migrated from the public Ashfall-codex RT-09.6 baseline.
 
+## Current test build
+
+Open the [current Crucible simulator](https://nomad9212.github.io/Ashfall-arena-2/?v=articulation01). Former modules are hidden behind redirects and their source is archived in the branch `archive/pre-crucible-cleanup-20261214`.
+
 ## Run
 
 Serve the repository root using a static HTTP server, or enable GitHub Pages from main / (root). Open index.html. No build step or API token required.
@@ -63,3 +67,6 @@ No combat engine merger, new tactical logic, or change to Logan's game in AA-C01
 
 ## AA-C02 — Crucible Articulation 01 test deployment (2026-12-14)
 At Nomad's explicit request, the public Ashfall-arena-2 repository's default index.html now serves the exact uploaded Crucible - Articulation 01.html build (commit 003d8b6db6ba18109e3d70f528851feb17e8e067). The previous launcher is archived at arena-legacy.html (commit 210e47d904c6d2ffd7a04f7f4b8355f996541942); all previous modules and storage keys remain. Logan requested improved fighter articulation; the Enhanced animation checkbox permits original/enhanced comparison. Original combat engine script is unchanged relative to the uploaded original. No new gameplay or tactical behavior was added in this deployment. Attachment integrity verified against uploaded file and remote index (207603 UTF-16 units without final newline, FNV-1a 2f15e30b); both inline scripts parse. GitHub Pages deployment and actual browser rendering have not been verified. Source is now public in the requested repository; use only creator-authorized material for later releases. Treat the Crucible test track separately from the planned operator project. Launch root with ?v=articulation01; legacy menu at arena-legacy.html.
+
+## AA-C02.1 — single visible test build (2026-12-14)
+Creator requested that only the newest arena iteration remain visible. The current Crucible Articulation 01 remains at index.html; header now identifies the current build. All 13 former launcher/module entry pages have been replaced on main with redirects to the current index, including legacy menu, squad arcade, stickfighter, Hollow Residence and foundries. Full pre-cleanup working sources are preserved in branch archive/pre-crucible-cleanup-20261214 (head 70ffb0ddb236b13e5b70bc9f95612ff2c78603dd); no prior work or local save keys erased. Restore legacy pages from that branch if explicitly requested. Both simulator scripts are unchanged; syntax verified. GitHub Pages deployment remains to be confirmed. Public repository sources/history remain accessible, so this is UI hiding, not access control. Use the current root as the sole user-facing testing URL in subsequent revisions.
