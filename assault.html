@@ -4220,15 +4220,16 @@ defCls();size();changed();loadArenaAssets();loadPaintedArt();
 /* ASHFALL ASSAULT — derivative mode. Original Arena engine, model and art functions remain intact. */
 (()=>{
  const panel=document.createElement('main');panel.id='assaultMode';
- panel.innerHTML='<header><div><small>ASHFALL // 2D · PHASE ONE · 0.9</small><h1>ASSAULT</h1><p>Three-lane battlefield · AI exhibition</p></div><a href="index.html">Return to Arena</a></header><details class="a-setup" open><summary>Battle setup</summary><div class="a-controls"><label>Wardens <select id="aFriendly"><option>4</option><option>8</option><option selected>12</option></select></label><label>Opposition <select id="aEnemy"><option>6</option><option selected>12</option><option>18</option><option>24</option></select></label><label>Venue <select id="aVenue"><option value="rolling" selected>Rolling ashlands</option><option value="ruin">Ruined district</option><option value="field">Forest field</option><option value="foundry">Foundry</option></select></label><button id="aStart">Deploy / restart</button></div></details><div class="a-controls a-play"><button id="aPause">Pause</button><label>Speed <select id="aSpeed"><option value=".5">½×</option><option value="1" selected>1×</option><option value="2">2×</option></select></label><label>View <select id="aCamera"><option value="1">Wide</option><option value="1.35">Close</option><option value="1.7">Detail</option></select></label><label>Flow <select id="aFlow"><option value="auto">Auto</option><option value="hold">Hold</option><option value="return">Return</option></select></label><label><input id="aLabels" type="checkbox"> Labels</label></div><div class="a-status"><b id="aLeft">Wardens</b><span id="aClock">READY</span><b id="aRight">Opposition</b></div><div id="aStage"></div><p id="aPositions" role="status"></p><p id="aNotice" role="status">Phase one · rolling landscape · five unit classes</p><details><summary>Personnel</summary><div id="aRoster"></div></details><details><summary>Event history</summary><div id="aLog"></div></details><details><summary>Arcade behavior rules</summary><p>Three fixed lanes. Both teams begin at cover and progress through three scripted arcade stages. Each living avatar retains its own display position; no chasing or swarming. Hold pauses stage progression; Return reverses it. Five classes have distinct game stats. Arena models are rasterized to 2D sprites; scenery uses the Ashfall pack when available. This is phase one, not a real-world tactics simulation.</p></details>';
+ panel.innerHTML='<header><div><small>ASHFALL // COMMANDER · 1.0</small><h1>ASSAULT</h1><p>Three-lane arcade strategy</p></div><a href="index.html">Arena</a></header><div class="a-controls a-play"><button id="aStart">New battle</button><button id="aPause">Pause</button><label>Speed <select id="aSpeed"><option value=".5">½×</option><option value="1" selected>1×</option><option value="2">2×</option></select></label><label>View <select id="aCamera"><option value="1">Wide</option><option value="1.35">Close</option></select></label><label><input id="aLabels" type="checkbox"> Labels</label><select id="aVenue" aria-label="Terrain"><option value="rolling">Ashlands</option><option value="ruin">Ruins</option><option value="field">Forest</option><option value="foundry">Foundry</option></select></div><div class="a-status"><b id="aLeft">Wardens</b><span id="aClock">READY</span><b id="aRight">Opposition</b></div><div id="aStage"></div><p id="aPositions" role="status"></p><section class="a-command"><div class="a-status"><b>DEPLOY SQUAD</b><b id="aFunds">100 RP</b></div><div id="aCards"></div><p id="aNotice" role="status">Choose a squad, then tap a lane.</p><div class="a-controls" id="aLanes"><button data-lane="0">Upper lane</button><button data-lane="1">Middle lane</button><button data-lane="2">Lower lane</button></div><div class="a-controls"><b id="aSelected">No squad selected</b><button id="aAdvance" disabled>Next cover</button><button id="aHold" disabled>Hold</button></div><div id="aSquads"></div></section><details><summary>Personnel</summary><div id="aRoster"></div></details><details><summary>Event history</summary><div id="aLog"></div></details><details><summary>Game rules</summary><p>Choose a squad card, then a lane. Squads enter at their own starting cover. One squad per cover position; no stacking. Select a Warden squad to move it to its next game-board slot. Resource points replenish over time. Opposition follows a timed arcade schedule. The round ends at the score limit or timer.</p></details>';
  const style=document.createElement('style');style.textContent='body.assault-mode > :not(#assaultMode):not(script):not(style){display:none!important}body.assault-mode{background:#111518;color:#e5ded0;margin:0}#assaultMode{max-width:1200px;margin:auto;padding:12px;font:15px system-ui,sans-serif}#assaultMode header{display:flex;justify-content:space-between;align-items:center;gap:10px;background:none;padding:6px 0}#assaultMode h1{font-size:34px;margin:0;letter-spacing:.12em;color:#e9e4da}#assaultMode p{margin:4px 0 10px;color:#b6b8b6}#assaultMode small{color:#a9b9c0;letter-spacing:.12em}#assaultMode a{color:#c6d6df}#assaultMode .a-controls,#assaultMode .a-status{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:8px;background:#20272b;border:1px solid #394348;border-radius:6px;margin:8px 0}#assaultMode .a-status{justify-content:space-between}#assaultMode button,#assaultMode select{background:#303b42;color:#fff;border:1px solid #52616a;padding:8px;border-radius:4px;font:inherit}#assaultMode label{display:flex;align-items:center;gap:5px}#assaultMode #aStage{background:#171c1e;border:1px solid #52616a;overflow:hidden;border-radius:6px}#assaultMode canvas{display:block;width:100%;height:auto;aspect-ratio:8/5}#assaultMode #aLeft{color:#c4dce9}#assaultMode #aRight{color:#f19c82}#assaultMode #aRoster{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:5px;margin-top:8px}#assaultMode .a-unit{background:#22292e;border:1px solid #3d494e;padding:6px;font-size:12px;border-radius:4px}#assaultMode .a-unit.down{opacity:.5}#assaultMode #aLog{max-height:210px;overflow:auto;font-size:12px}#assaultMode details{margin:8px 0}#assaultMode .a-setup summary{color:#c4cdd1;font-size:13px;cursor:pointer}#assaultMode .a-play{padding:6px;gap:6px}#assaultMode .a-play label{font-size:13px}#assaultMode header p{font-size:12px}#assaultMode #aNotice{font-size:12px}#assaultMode #aStage{touch-action:pan-y}#assaultMode .a-unit{cursor:pointer}#assaultMode .a-unit.selected{border-color:#b9d9eb} @media(max-width:600px){#assaultMode{padding:7px}#assaultMode h1{font-size:27px}#assaultMode header{padding:0}#assaultMode button,#assaultMode select{padding:6px;font-size:13px}#assaultMode .a-controls{gap:6px;padding:6px;margin:5px 0}#assaultMode .a-status{font-size:13px;padding:7px;margin:5px 0}#assaultMode header p{display:none}}';
+ style.textContent+='#assaultMode #aCards{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}#assaultMode #aCards button{display:flex;flex-direction:column;gap:3px;align-items:center;padding:8px 3px;font-size:12px;min-height:64px}#assaultMode button[aria-pressed=true]{outline:2px solid #85ccff;background:#344a55}#assaultMode button:disabled{opacity:.45}#assaultMode #aSquads{display:flex;flex-wrap:wrap;gap:5px}#assaultMode #aSquads button{font-size:12px}#assaultMode #aLanes button{flex:1}#assaultMode .a-command{margin-top:6px}#assaultMode #aPositions{font-size:12px}';
  document.head.append(style);document.body.append(panel);document.body.classList.add('assault-mode');$('aStage').append(cv);cv.setAttribute('aria-label','Assault squad battle view');
- document.title='Ashfall: Assault — Phase One';running=false;arenaRunToken++;viewMode='arena';
+ document.title='Ashfall: Assault — Commander';running=false;arenaRunToken++;viewMode='arena';
  for(const id of ['articulate','anatomical','sculpted','arcadeDetail','worldModels','ashfallArt','assetTextures','physicalMotion'])if($(id))$(id).checked=true;
  for(const id of ['styleMotion','weaponExchange','weaponFlow','readability'])if($(id))$(id).checked=false;
  if($('scaleR'))$('scaleR').value='100';if($('scaleB'))$('scaleB').value='100';
  let active=false,halt=false,stamp=0,events=[],lastHud=-1,selected=null;
- let spriteCache=new WeakMap();
+ let spriteCache=new WeakMap(),pickedClass=null,pickedSquad=null;
  const teamColor=['#85ccff','#ff8e79'];COL[0]=teamColor[0];COL[1]=teamColor[1];
 
  // Presentation-only battlefield and camera. Keep all original articulated models.
@@ -4311,24 +4312,26 @@ defCls();size();changed();loadArenaAssets();loadPaintedArt();
  $('aLabels').addEventListener('change',()=>render());
  cv.addEventListener('click',e=>{
   if(!match)return;const rect=cv.getBoundingClientRect(),c=currentCamera(),x=((e.clientX-rect.left)/rect.width*800-400)/c.z+c.x,y=((e.clientY-rect.top)/rect.height*500-250)/c.z+c.y;
-  const candidates=match.f.filter(p=>!p.fled).map(p=>({p,d:Math.hypot((p.x-x),(p.y-visualHeight(p)*.45-y))})).sort((a,b)=>a.d-b.d);
-  selected=candidates[0]&&candidates[0].d<35?candidates[0].p:null;drawStatus();render();
+  if(pickedClass){const lane=lanes.map((v,i)=>({i,d:Math.abs(v-28-y)})).sort((a,b)=>a.d-b.d)[0].i;tryDeploy(lane);return;}
+  const candidates=match.f.filter(p=>!p.down&&!p.fled).map(p=>({p,d:Math.hypot(p.x-x,p.y-visualHeight(p)*.45-y)})).sort((a,b)=>a.d-b.d);
+  selected=candidates[0]&&candidates[0].d<40?candidates[0].p:null;
+  pickedSquad=selected?.side===0?match.squads.find(g=>g.id===selected.squadId):null;drawStatus();render();
  });
  $('aRoster').addEventListener('click',e=>{const item=e.target.closest('[data-unit]');if(!item||!match)return;selected=match.f[Number(item.dataset.unit)]||null;drawStatus();render();});
 
 
 
- /* Phase one: three fixed lanes, bounded clock-driven arcade stages. */
+
+ /* Commander 1.0: fictional arcade board, squad cards and discrete slots. */
  const assaultClasses={
-  rifle:{name:'Rifleman',tag:'RF',hp:1,delay:1,armor:2,color:'#a9c5c7',power:1},
-  assault:{name:'Assault infantry',tag:'AS',hp:.88,delay:.76,armor:1,color:'#e1ad76',power:.85},
-  heavy:{name:'Heavy gunner',tag:'HV',hp:1.35,delay:.85,armor:3,color:'#b5a0d4',power:1.12},
-  grenadier:{name:'Grenadier',tag:'GR',hp:1.05,delay:1.55,armor:2,color:'#d6bd72',power:1.5},
-  medic:{name:'Medic',tag:'MD',hp:.95,delay:1.15,armor:2,color:'#8ad6cb',power:.65}
+  rifle:{name:'Riflemen',tag:'RF',hp:1,delay:1,armor:2,color:'#a9c5c7',power:1,cost:30},
+  assault:{name:'Assault',tag:'AS',hp:.88,delay:.76,armor:1,color:'#e1ad76',power:.85,cost:35},
+  heavy:{name:'Heavy gunners',tag:'HV',hp:1.35,delay:.85,armor:3,color:'#b5a0d4',power:1.12,cost:50},
+  grenadier:{name:'Grenadiers',tag:'GR',hp:1.05,delay:1.55,armor:2,color:'#d6bd72',power:1.5,cost:45},
+  medic:{name:'Medics',tag:'MD',hp:.95,delay:1.15,armor:2,color:'#8ad6cb',power:.65,cost:40}
  };
- const classCycle=['rifle','assault','heavy','grenadier','medic','rifle','rifle','assault','heavy','grenadier','medic','rifle'];
- function classKey(i,count){return count===4?['rifle','assault','heavy','medic'][i]:classCycle[i%classCycle.length];}
- const lanes=[224,330,436],maxStage=3;
+ const classCycle=['rifle','assault','heavy','grenadier','medic'],lanes=[224,330,436],maxStage=2,teamSize=3;
+ const slotXs=[90,220,350],resourceCap=120,roundLimit=180;
  function groundOffset(x){return 9*Math.sin(x*.016)+5*Math.sin(x*.033+1);}
  function drawRolling(g){
   const sky=g.createLinearGradient(0,0,0,235);sky.addColorStop(0,'#222e36');sky.addColorStop(1,'#89877a');g.fillStyle=sky;g.fillRect(0,0,800,500);
@@ -4337,80 +4340,88 @@ defCls();size();changed();loadArenaAssets();loadPaintedArt();
    for(let x=0;x<=800;x+=8)g.lineTo(x,100+j*35+Math.sin(x*.009+j*2)*20+Math.sin(x*.021+j)*10);
    g.lineTo(800,500);g.closePath();g.fill();}
   for(let j=0;j<3;j++){const base=lanes[j]-37;g.fillStyle=['#65685b','#50564a','#3e483e'][j];g.beginPath();g.moveTo(0,500);for(let x=0;x<=800;x+=8)g.lineTo(x,base+groundOffset(x));g.lineTo(800,500);g.closePath();g.fill();
-   g.beginPath();for(let x=0;x<=800;x+=10){const y=lanes[j]+groundOffset(x)+7;if(x===0)g.moveTo(x,y);else g.lineTo(x,y);}g.strokeStyle='#c6c4a033';g.lineWidth=5;g.stroke();
-  }
+   g.beginPath();for(let x=0;x<=800;x+=10){const y=lanes[j]+groundOffset(x)+7;if(x===0)g.moveTo(x,y);else g.lineTo(x,y);}g.strokeStyle='#c6c4a033';g.lineWidth=5;g.stroke();}
   for(let i=0;i<240;i++){const x=(i*137.507)%800,y=196+(i*79.71)%298;g.fillStyle=i%4?'#303a303c':'#a5a38545';g.fillRect(x,y,2+i%5,1+i%2);}
  }
- function arcadeSlots(side,count){
-  const columns=Math.ceil(count/3),spacing=Math.floor(300/(columns+2));
-  return Array.from({length:count},(_,i)=>({id:side+':'+i,lane:i%3,base:lanes[i%3],start:30+Math.floor(i/3)*spacing,spacing,side}));
+ function slot(side,lane,stage){const x=side?800-slotXs[stage]:slotXs[stage];return {side,lane,stage,x,y:lanes[lane]+groundOffset(x)};}
+ function living(g){return g.members.some(p=>!p.down);}
+ function blocked(m,side,lane,stage,except=null){return m.squads.some(g=>g!==except&&g.side===side&&g.lane===lane&&living(g)&&(g.stage===stage||g.target===stage));}
+ function laneMoving(m,side,lane){return m.squads.some(g=>g.side===side&&g.lane===lane&&living(g)&&g.target!==null);}
+ function canDeploy(m,side,lane,key){return !m.over&&!!assaultClasses[key]&&Number.isInteger(lane)&&lane>=0&&lane<3&&m.funds[side]>=assaultClasses[key].cost&&!blocked(m,side,lane,0)&&!laneMoving(m,side,lane);}
+ function positionSquad(g){
+  for(const [i,p] of g.members.entries()){if(p.down)continue;const x=g.x+(i-1)*24;p.walk+=Math.abs(x-p.x)*.15;p.x=x;p.y=lanes[g.lane]+groundOffset(x);p.arcadeState=g.target!==null?'MOVING':'COVER';p.mv=g.target!==null;}
  }
- function stageSlot(track,stage){const x=track.side===0?track.start+stage*track.spacing:800-track.start-stage*track.spacing;return {id:track.id+':'+stage,x,y:track.base+groundOffset(x)};}
- function initializeArcade(m,random=Math.random){
-  m.arcadeFlow='auto';m.arcadeProgress=0;m.arcadeGoal=0;m.arcadeNext=7;m.arcadeWave=0;m.coverNodes=[];
-  const seen=new Set();
-  for(const side of [0,1]){
-   const team=m.f.filter(p=>p.side===side),slots=arcadeSlots(side,team.length);
-   team.forEach((p,i)=>{
-    const type=assaultClasses[p.d.assaultClass]||assaultClasses.rifle;p.arcadeType=type;p.max=Math.round(p.max*type.hp);p.hp=p.max;
-    p.arcadeTrack=slots[i];p.arcadeStage=0;p.coverSlot=stageSlot(slots[i],0);p.arcadeState='COVER';
-    p.x=p.coverSlot.x;p.y=p.coverSlot.y;p.arcadeNext=1+random()*2;p.arcadeAnim=0;p.mv=false;p.state='idle';
-    for(let stage=0;stage<=maxStage;stage++){const a=stageSlot(slots[i],stage),key=side+':'+slots[i].lane+':'+a.x;if(!seen.has(key)){seen.add(key);m.coverNodes.push({...a,side,lane:slots[i].lane});}}
-   });
+ function deploySquad(m,side,lane,key,make,random=Math.random){
+  if(!canDeploy(m,side,lane,key))return null;
+  const type=assaultClasses[key],a=slot(side,lane,0),id=++m.serial;
+  const g={id,side,lane,key,stage:0,target:null,x:a.x,members:[],next:m.time+4+random()*2};
+  for(let i=0;i<teamSize;i++){
+   const p=make(side,key,id,i);p.squadId=id;p.arcadeType=type;p.max=Math.round(p.max*type.hp);p.hp=p.max;p.x=a.x+(i-1)*24;p.y=lanes[lane]+groundOffset(p.x);p.arcadeState='COVER';p.arcadeNext=m.time+1+random()*2;p.arcadeAnim=0;p.mv=false;p.state='idle';p.f=side?-1:1;g.members.push(p);m.f.push(p);
   }
-  m.map.obs=[];
+  m.funds[side]-=type.cost;m.squads.push(g);m.log((side?'Opposition':'Wardens')+' deployed '+type.name+' · lane '+(lane+1),side);
+  return g;
  }
- function arcadeStep(m,dt,random=Math.random){
+ function canAdvance(m,g){return !!g&&!m.over&&living(g)&&g.target===null&&g.stage<maxStage&&!laneMoving(m,g.side,g.lane)&&!blocked(m,g.side,g.lane,g.stage+1,g);}
+ function advanceSquad(m,g){if(!canAdvance(m,g))return false;g.target=g.stage+1;g.hold=false;return true;}
+ function initializeArcade(m){m.f=[];m.squads=[];m.funds=[100,100];m.score=[0,0];m.serial=0;m.aiNext=4;m.aiTurn=0;m.map.obs=[];m.coverNodes=[];for(const side of [0,1])for(let lane=0;lane<3;lane++)for(let stage=0;stage<=maxStage;stage++)m.coverNodes.push(slot(side,lane,stage));}
+ function arcadeStep(m,dt,make,random=Math.random){
   if(m.over)return;m.time+=dt;
-  if(m.arcadeFlow==='auto'&&m.time>=m.arcadeNext){m.arcadeGoal=Math.min(maxStage,Math.floor(m.arcadeProgress+.00001)+1);m.arcadeNext=m.time+14;}
-  if(m.arcadeFlow==='return')m.arcadeGoal=0;
-  if(m.arcadeFlow==='hold')m.arcadeGoal=Math.round(m.arcadeProgress);
-  const delta=m.arcadeGoal-m.arcadeProgress;
-  m.arcadeProgress+=Math.sign(delta)*Math.min(Math.abs(delta),dt*.66);
-  const moving=Math.abs(m.arcadeGoal-m.arcadeProgress)>.00001;
+  for(const side of [0,1])m.funds[side]=Math.min(resourceCap,m.funds[side]+3.5*dt);
+  if(m.time>=m.aiNext){
+   const lane=m.aiTurn%3,key=classCycle[Math.floor(m.aiTurn/3)%classCycle.length];m.aiTurn++;
+   deploySquad(m,1,lane,key,make,random);m.aiNext=m.time+5;
+  }
+  for(const g of m.squads){
+   if(!living(g))continue;
+   if(g.side===1&&g.target===null&&m.time>=g.next){advanceSquad(m,g);g.next=m.time+9;}
+   if(g.target!==null){
+    const x=slot(g.side,g.lane,g.target).x,d=x-g.x;g.x+=Math.sign(d)*Math.min(Math.abs(d),46*dt);
+    if(Math.abs(x-g.x)<.001){g.x=x;g.stage=g.target;g.target=null;}
+   }
+   positionSquad(g);
+  }
   for(const p of m.f){
    if(p.down){p.arcadeState='DOWN';p.mv=false;continue;}
-   const type=p.arcadeType,slot=stageSlot(p.arcadeTrack,m.arcadeProgress);
-   p.walk+=Math.abs(slot.x-p.x)*.16;p.x=slot.x;p.y=slot.y;
-   p.arcadeStage=Math.round(m.arcadeProgress);p.coverSlot=stageSlot(p.arcadeTrack,p.arcadeStage);
-   p.arcadeState=moving?(delta<0?'RETURNING':'MOVING'):'COVER';p.mv=moving;
-   if(moving){p.arcadeAnim=0;p.state='idle';continue;}
+   const type=p.arcadeType;
+   if(p.mv){p.arcadeAnim=0;p.state='idle';continue;}
    if(p.arcadeAnim>0){p.arcadeAnim=Math.max(0,p.arcadeAnim-dt);p.state=p.arcadeAnim>.13?'wind':'rec';p.t=p.arcadeAnim;p.wdur=.30;}else{p.state='idle';p.t=0;}
-   if(m.time<p.arcadeNext)continue;
-   p.arcadeNext=m.time+(1.8+random()*2.2)*type.delay;
+   if(m.time<p.arcadeNext)continue;p.arcadeNext=m.time+(1.8+random()*2.2)*type.delay;
    if(type.tag==='MD'){
     const allies=m.f.filter(q=>q.side===p.side&&!q.down&&q.hp<q.max);
     if(allies.length){const q=allies[Math.floor(random()*allies.length)];q.hp=Math.min(q.max,q.hp+9);m.fx('heal',q,0,p);continue;}
    }
-   const opponents=m.f.filter(q=>q.side!==p.side&&!q.down);
-   if(!opponents.length)break;
+   const group=m.squads.find(g=>g.id===p.squadId);
+   const opponents=m.f.filter(q=>q.side!==p.side&&!q.down&&m.squads.find(g=>g.id===q.squadId)?.lane===group.lane);
+   if(!opponents.length)continue;
    const q=opponents[Math.min(opponents.length-1,Math.floor(random()*opponents.length))];
    p.arcadeAnim=.30;p.state='wind';p.swing='shoot';p.t=.22;p.wdur=.30;p.f=p.side===0?1:-1;
    m.fx('bolt',q,0,p,{type:'shot',n:'Arcade shot'});
    if(random()<.55){
-    const raw=(10+random()*12)*type.power,damage=raw*(q.arcadeState==='COVER'?.6:1);
+    const damage=(10+random()*12)*type.power*(q.arcadeState==='COVER'?.6:1);
     q.hp=Math.max(0,q.hp-damage);q.hurtAt=m.time;p.hits=(p.hits||0)+1;p.dmgDone=(p.dmgDone||0)+damage;
     m.fx('hit',q,damage,p,{ranged:true});
     if(type.tag==='GR')m.fx('dust',{x:q.x,y:q.y,sz:1});
-    if(q.hp<=0){q.down=true;q.downAt=m.time;q.arcadeState='DOWN';q.mv=false;m.log(q.nm+' is down.',q.side);}
+    if(q.hp<=0){q.down=true;q.downAt=m.time;q.arcadeState='DOWN';q.mv=false;m.score[p.side]+=1;m.log(q.nm+' is down.',q.side);}
    }
   }
-  const left=m.f.filter(p=>p.side===0&&!p.down),right=m.f.filter(p=>p.side===1&&!p.down);
-  if(!left.length||!right.length||m.time>=m.limit){
-   m.over=true;m.draw=(!left.length&&!right.length)||(left.length>0&&right.length>0);m.winner=m.draw?null:(left[0]||right[0]);m.log(m.draw?'Arcade round drawn.':(m.winner.side===0?'Wardens':'Opposition')+' win the round.',-1);
+  // Round points, independent of real-world objectives: occupied front display slots score over time.
+  for(const g of m.squads)if(living(g)&&g.stage===maxStage&&g.target===null)m.score[g.side]+=.13*dt;
+  if(m.time>=m.limit||Math.max(...m.score)>=30){
+   m.over=true;m.draw=Math.abs(m.score[0]-m.score[1])<.05;
+   m.winner=m.draw?null:{side:m.score[0]>m.score[1]?0:1};m.log(m.draw?'Round drawn.':(m.winner.side===0?'Wardens':'Opposition')+' win the round.',-1);
   }
  }
  function drawArcadeSlots(){
   if(!match?.map?.assaultVenue)return;
   for(const t of match.coverNodes||[]){
-   const x=t.x+(t.side===0?9:-9),y=t.y+4,kind=match.map.assaultVenue;
+   const x=t.x,y=t.y+5,kind=match.map.assaultVenue;
    ctx.save();ctx.globalAlpha=.95;
-   ctx.fillStyle='#2029237a';ctx.beginPath();ctx.ellipse(x,y+1,12,4,0,0,Math.PI*2);ctx.fill();
+   ctx.fillStyle='#202923a0';ctx.beginPath();ctx.ellipse(x,y+1,36,6,0,0,Math.PI*2);ctx.fill();
    const key=kind==='rolling'||kind==='field'?'rock':'rubble';
-   if(!drawArtSprite(ctx,'ruins',key,x-12,y-15,24,16)){
-    for(let j=0;j<3;j++){ctx.fillStyle=['#52594c','#636659','#77786a'][j];ctx.beginPath();ctx.moveTo(x-12+j*8,y);ctx.lineTo(x-11+j*8,y-8-(j%2)*4);ctx.lineTo(x-6+j*8,y-11);ctx.lineTo(x-2+j*8,y-4);ctx.lineTo(x-2+j*8,y);ctx.closePath();ctx.fill();}
+   if(!drawArtSprite(ctx,'ruins',key,x-34,y-17,68,19)){
+    for(let j=0;j<5;j++){ctx.fillStyle=['#52594c','#636659','#77786a'][j%3];ctx.beginPath();ctx.moveTo(x-34+j*14,y);ctx.lineTo(x-32+j*14,y-9-(j%2)*4);ctx.lineTo(x-25+j*14,y-13);ctx.lineTo(x-20+j*14,y-3);ctx.lineTo(x-20+j*14,y);ctx.closePath();ctx.fill();}
    }
-   ctx.restore();
+   ctx.fillStyle=teamColor[t.side];ctx.globalAlpha=.7;ctx.fillRect(x-30,y+3,60,2);ctx.restore();
   }
  }
  const originalPalette=arcadeIdentity;
@@ -4420,35 +4431,55 @@ defCls();size();changed();loadArenaAssets();loadPaintedArt();
  const originalHeld=heldWeapon;
  heldWeapon=function(p,h,a,s,T,charging){if(!p.d.assaultSide)return originalHeld(p,h,a,s,T,charging);drawGun(h[0],h[1],a,s*1.35);};
  function note(msg,side){events.push({msg,side});if(events.length>80)events.shift();}
- function drawStatus(){if(!match)return;const fs=match.f;
-  $('aLeft').textContent='Wardens '+fs.filter(p=>p.side===0&&!p.down).length+'/'+fs.filter(p=>p.side===0).length;
-  $('aRight').textContent='Opposition '+fs.filter(p=>p.side===1&&!p.down).length+'/'+fs.filter(p=>p.side===1).length;
-  const moving=fs.filter(p=>!p.down&&p.mv).length,covered=fs.filter(p=>!p.down&&p.arcadeState==='COVER').length;
-  $('aPositions').textContent='0.9 · Stage '+Math.round(match.arcadeProgress)+'/3 · '+covered+' in cover · '+moving+' moving · '+fs.filter(p=>p.down).length+' down';
+
+ function drawStatus(){
+  if(!match)return;const fs=match.f,own=match.squads.filter(g=>g.side===0&&living(g)),enemy=match.squads.filter(g=>g.side===1&&living(g));
+  if(pickedSquad&&!living(pickedSquad)){pickedSquad=null;selected=null;}
+  $('aLeft').textContent='Wardens '+Math.floor(match.score[0])+' pts · '+own.length+' squads';
+  $('aRight').textContent='Opposition '+Math.floor(match.score[1])+' pts · '+enemy.length+' squads';
+  $('aFunds').textContent=Math.floor(match.funds[0])+' RP';
+  $('aPositions').textContent='1.0 · '+fs.filter(p=>!p.down&&p.arcadeState==='COVER').length+' in cover · '+fs.filter(p=>!p.down&&p.mv).length+' moving · '+fs.filter(p=>p.down).length+' down';
   $('aClock').textContent=match.over?(match.draw?'DRAW':match.winner?.side===0?'WARDENS WIN':'OPPOSITION WINS'):Math.floor(match.time/60)+':'+String(Math.floor(match.time%60)).padStart(2,'0');
-  $('aRoster').innerHTML=fs.map((p,i)=>'<div data-unit="'+i+'" class="a-unit'+(p.down?' down':'')+(p===selected?' selected':'')+'"><b>'+esc(p.nm)+'</b><br>'+(p.side===0?'WARDEN':'OPPOSITION')+' · '+esc(p.arcadeType?.name||'Rifleman')+'<br>'+(p.down?'DOWN':Math.round(100*p.hp/p.max)+'% HP · '+(p.arcadeState||'READY'))+'</div>').join('');
+  for(const b of $('aCards').querySelectorAll('button')){b.disabled=match.over||match.funds[0]<assaultClasses[b.dataset.key].cost;b.setAttribute('aria-pressed',String(pickedClass===b.dataset.key));}
+  for(const b of $('aLanes').querySelectorAll('button'))b.disabled=!pickedClass||!canDeploy(match,0,Number(b.dataset.lane),pickedClass);
+  $('aSelected').textContent=pickedSquad?assaultClasses[pickedSquad.key].name+' #'+pickedSquad.id+' · lane '+(pickedSquad.lane+1):'No squad selected';
+  $('aAdvance').disabled=!canAdvance(match,pickedSquad);$('aHold').disabled=!pickedSquad||!living(pickedSquad)||pickedSquad.target!==null;
+  $('aSquads').innerHTML=own.map(g=>'<button data-group="'+g.id+'" aria-pressed="'+(g===pickedSquad)+'">'+assaultClasses[g.key].tag+' #'+g.id+' · L'+(g.lane+1)+' · '+g.members.filter(p=>!p.down).length+'/3</button>').join('');
+  $('aRoster').innerHTML=fs.map((p,i)=>'<div data-unit="'+i+'" class="a-unit'+(p.down?' down':'')+(p===selected?' selected':'')+'"><b>'+esc(p.nm)+'</b><br>'+(p.side===0?'WARDEN':'OPPOSITION')+' · '+esc(p.arcadeType?.name||'Rifleman')+'<br>'+(p.down?'DOWN':Math.round(100*p.hp/p.max)+'% HP · '+p.arcadeState)+'</div>').join('');
   $('aLog').innerHTML=events.slice().reverse().map(e=>'<div>'+esc(e.msg)+'</div>').join('');
  }
+ let makeUnit=null;
  function createSquad(){try{
-  const n0=Number($('aFriendly').value),n1=Number($('aEnemy').value),kind=$('aVenue').value;
-  const modelScale=Math.max(n0,n1)>18?'52':Math.max(n0,n1)>12?'62':'76';$('scaleR').value=modelScale;$('scaleB').value=modelScale;
-  const roster=generateRecruits((Math.random()*4294967296)>>>0,48);
-  if(!Array.isArray(roster)||roster.length<n0+n1)throw Error('Arena recruit generator returned insufficient roster');
-  const defs=roster.slice(0,n0+n1).map((d,i)=>{const side=i<n0?0:1,ck=classKey(side?i-n0:i,side?n1:n0),type=assaultClasses[ck];return {...d,id:'assault-'+i+'-'+d.id,assaultSide:true,assaultClass:ck,armour:type.armor,cls:'Gunner',weapon:'fists',off:undefined,configs:undefined,ranged:[{n:side?'Carbine':'Revenant',gun:true}],stats:side?[5,5,5,4,5,4,5,5,0,4]:[7,7,8,5,7,5,8,8,0,5]};});
-  events=[];parts=[];stains=[];selected=null;cueClock=0;cueCache=new WeakMap();cueDrops=new WeakMap();
+  const kind=$('aVenue').value;$('scaleR').value=$('scaleB').value='65';
+  const roster=generateRecruits((Math.random()*4294967296)>>>0,48);let cursor=0;
+  if(!roster.length)throw Error('Arena roster unavailable');
+  events=[];parts=[];stains=[];selected=null;pickedClass=null;pickedSquad=null;cueClock=0;cueCache=new WeakMap();cueDrops=new WeakMap();spriteCache=new WeakMap();
   const map=genMap(kind==='rolling'?'field':kind);map.assaultVenue=kind;map.kind='field';const opt={type:'filed',count:1,map,physical:true,retrieve:false,grappling:false,drama:false,interactions:false,reactiveDefense:false,connected:false,inB:false};
   CURMAP=map;
-  match=newMatch(defs[0],defs[n0],opt,{log:note,fx:addFx});
-  match.f=defs.map((d,i)=>{const side=i<n0?0:1,p=mk(d,side,opt),j=side?i-n0:i,count=side?n1:n0,rows=Math.ceil(count/3);p.x=map.sp[side][0]+(side?1:-1)*(j%3)*30;p.y=map.sp[side][1]+(Math.floor(j/3)-(rows-1)/2)*27;p.f=side?-1:1;initCondition(p);keepIn(p);return p;});
-  match.n=n1;match.limit=120;match.post=0;previewMatch=null;spriteCache=new WeakMap();initializeArcade(match);$('aFlow').value='auto';
-  active=true;halt=false;$('aPause').textContent='Pause';$('aNotice').textContent='Phase one: three lanes, five classes, fixed cover. Tap a soldier to inspect.';
+  function definition(side,key,id,i){const d=roster[cursor++%roster.length],type=assaultClasses[key];return {...d,id:'assault-'+side+'-'+id+'-'+i+'-'+d.id,assaultSide:true,assaultClass:key,armour:type.armor,cls:'Gunner',weapon:'fists',off:undefined,configs:undefined,ranged:[{n:side?'Carbine':'Revenant',gun:true}],stats:side?[5,5,5,4,5,4,5,5,0,4]:[7,7,8,5,7,5,8,8,0,5]};}
+  makeUnit=(side,key,id,i)=>{const p=mk(definition(side,key,id,i),side,opt);initCondition(p);return p;};
+  match=newMatch(definition(0,'rifle',0,0),definition(1,'rifle',0,1),opt,{log:note,fx:addFx});
+  match.limit=roundLimit;match.post=0;previewMatch=null;initializeArcade(match);
+  for(let lane=0;lane<3;lane++)deploySquad(match,1,lane,'rifle',makeUnit);
+  active=true;halt=false;$('aPause').textContent='Pause';$('aNotice').textContent='Select a squad card, then tap a battlefield lane or lane button.';
   lastHud=-1;stamp=performance.now();size();render();drawStatus();
  }catch(e){active=false;$('aNotice').textContent='Unable to deploy: '+e.message;console.error(e);}}
- $('aFlow').addEventListener('change',()=>{if(match){match.arcadeFlow=$('aFlow').value;if(match.arcadeFlow==='auto')match.arcadeNext=match.time+2;}});
+ function tryDeploy(lane){
+  if(!pickedClass||!match||!makeUnit)return;
+  const g=deploySquad(match,0,lane,pickedClass,makeUnit);
+  if(!g){$('aNotice').textContent='Starting cover is occupied, moving, or resources are insufficient.';return;}
+  pickedSquad=g;selected=g.members[1];pickedClass=null;$('aNotice').textContent='Squad deployed. Select Next cover when another slot is available.';drawStatus();render();
+ }
+ $('aCards').innerHTML=Object.entries(assaultClasses).map(([key,t])=>'<button data-key="'+key+'" aria-pressed="false"><strong>'+t.tag+'</strong><span>'+t.name+'</span><span>'+t.cost+' RP</span></button>').join('');
+ $('aCards').addEventListener('click',e=>{const b=e.target.closest('[data-key]');if(!b||b.disabled)return;pickedClass=pickedClass===b.dataset.key?null:b.dataset.key;$('aNotice').textContent=pickedClass?'Choose a lane to deploy '+assaultClasses[pickedClass].name+'.':'Deployment cancelled.';drawStatus();});
+ $('aLanes').addEventListener('click',e=>{const b=e.target.closest('[data-lane]');if(b&&!b.disabled)tryDeploy(Number(b.dataset.lane));});
+ $('aSquads').addEventListener('click',e=>{const b=e.target.closest('[data-group]');if(!b||!match)return;pickedClass=null;pickedSquad=match.squads.find(g=>g.id===Number(b.dataset.group));selected=pickedSquad?.members.find(p=>!p.down)||null;drawStatus();render();});
+ $('aAdvance').addEventListener('click',()=>{if(advanceSquad(match,pickedSquad)){$('aNotice').textContent='Squad moving to next cover slot.';drawStatus();}});
+ $('aHold').addEventListener('click',()=>{if(pickedSquad){pickedSquad.hold=true;$('aNotice').textContent='Squad holding its current position.';drawStatus();}});
  $('aStart').addEventListener('click',createSquad);$('aPause').addEventListener('click',()=>{halt=!halt;$('aPause').textContent=halt?'Resume':'Pause';});
  function tick(now){const real=Math.min(.05,Math.max(0,(now-stamp)/1000));stamp=now;
   if(active&&match&&!halt){try{const factor=Number($('aSpeed').value)||1;cueClock+=real;let dt=real*factor;
-   while(dt>0&&!match.over){const s=Math.min(dt,1/60);arcadeStep(match,s);dt-=s;}
+   while(dt>0&&!match.over){const s=Math.min(dt,1/60);arcadeStep(match,s,makeUnit);dt-=s;}
    if(match.over)match.post=(match.post||0)+real;stepFootFX();updParts(real*Math.min(factor,2));render();
    if(match.time-lastHud>.25||match.over){drawStatus();lastHud=match.time;}
    if(match.over&&match.post>2.5)active=false;
