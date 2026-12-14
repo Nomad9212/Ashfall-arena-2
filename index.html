@@ -29,7 +29,7 @@ header p{margin:4px 0 0;color:var(--dim);font-size:15px}
 </style>
 <header class="wrap">
   <h1>The Crucible · fight simulator</h1>
-  <small style="color:var(--gold)">CURRENT BUILD · Articulation 01</small>
+  <small style="color:var(--gold)">CURRENT BUILD · Articulation 02</small>
   <p>Ashmere · Year 755. Put two fighters in, ring the bell, and let their stats fight it out.</p>
 </header>
 
@@ -1393,29 +1393,68 @@ function ik(sx,sy,tx,ty,a,b){
 }
 const pt=(x,y,ang,l)=>[x+Math.cos(ang)*l,y+Math.sin(ang)*l];
 function seg(pts,w,c){ctx.strokeStyle=c;ctx.lineWidth=w;ctx.beginPath();ctx.moveTo(pts[0][0],pts[0][1]);for(let i=1;i<pts.length;i++)ctx.lineTo(pts[i][0],pts[i][1]);ctx.stroke();}
-/* Articulation 01: presentation only. No gameplay state writes or RNG. */
+/* Articulation 02: render-only locomotion, world-space foot anchors and turn transitions. */
 const visualPoseCache=new WeakMap();
 const animClamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
-function articulatedPose(p,T){
+function articulatedPose(p,T,H){
   const target=poseOf(p,T),walking=p.mv&&p.state==='idle'&&!p.down;
-  const prev=visualPoseCache.get(p);
-  const dt=prev?animClamp(T-prev.time,0,.15):0;
-  const v=prev||{time:T,x:p.x,y:p.y,pose:target,gait:0,dir:1,fall:0};
+  let v=visualPoseCache.get(p);
+  if(!v){v={time:T,x:p.x,y:p.y,pose:target,gait:0,dir:1,vx:0,vy:0,phase:0,face:p.f||1,turn:1,turning:false,feet:null};visualPoseCache.set(p,v);}
+  const dt=animClamp(T-v.time,0,.22),dx=p.x-v.x,dy=p.y-v.y,d=Math.hypot(dx,dy);
+  const active=walking&&d<H*.9;
   if(dt>0){
-    const blend=1-Math.exp(-dt*20),gaitBlend=1-Math.exp(-dt*13);
+    const blend=1-Math.exp(-dt*20),gaitBlend=1-Math.exp(-dt*12);
     v.pose=lerpP(v.pose,target,blend);
-    v.gait+=(Number(walking)-v.gait)*gaitBlend;
-    const dx=(p.x-v.x)*p.f;
-    if(Math.abs(dx)>.06)v.dir+=(Math.sign(dx)-v.dir)*gaitBlend;
-    v.x=p.x;v.y=p.y;v.time=T;
+    v.vx+=(animClamp(dx/dt,-H*5,H*5)-v.vx)*gaitBlend;
+    v.vy+=(animClamp(dy/dt,-H*5,H*5)-v.vy)*gaitBlend;
+    const moving=active&&(d>.005||Math.hypot(v.vx,v.vy)>H*.035);
+    v.gait+=(Number(moving)-v.gait)*gaitBlend;
+    if(Math.abs(v.vx)>H*.035)v.dir+=(Math.sign(v.vx)*v.face-v.dir)*gaitBlend;
+    if(!p.down&&p.f!==v.face)v.turning=true;
+    if(v.turning){
+      v.turn=Math.max(.38,v.turn-dt*8);
+      if(v.turn<=.38001){v.face=p.f||1;v.turning=false;v.feet=null;}
+    }else v.turn=Math.min(1,v.turn+dt*7);
+    if(active&&moving)v.phase+=d/(H*.58);
+    if(!active||d>H*.6)v.feet=null;
+    v.time=T;v.x=p.x;v.y=p.y;
   }
-  if(!prev)visualPoseCache.set(p,v);
   const P={...v.pose},breath=Math.sin(T*(p.gassed?6.4:3.3)+p.seed);
-  // Small visual secondary motion without changing attack windows.
-  P.lean+=breath*.018*(1-v.gait);P.head-=breath*.025;
-  if(walking){P.lean+=v.dir*.055*v.gait;P.head-=Math.sin(p.walk)*.035*v.gait;}
-  const gait=v.gait*(p.state==='idle'?1:0)*(p.down?0:1);
-  return {P,gait,dir:v.dir};
+  const gait=v.gait*(p.state==='idle'&&!p.down?1:0),turn=p.down?1:v.turn,face=p.down?p.f:v.face;
+  const lateral=animClamp(v.vx*face/(H*2),-1,1),weight=Math.cos(v.phase*2*PI)*gait;
+  P.lean+=breath*.018*(1-gait)+lateral*.085*gait;P.head-=breath*.025+weight*.035;
+  P.dx+=weight*.65;P.uF+=weight*.045;P.uB-=weight*.045;
+  return {P,gait,dir:v.dir,face,turn,weight,v,dt};
+}
+// Plant/support feet in world coordinates. Swing targets advance only during a step.
+// On abrupt repositioning, turns, or combat poses, abandon the anchors rather than stretch limbs.
+function plantedFeet(p,H,a){
+  const {v,gait,face,turn,dt}=a,scale=face*turn;
+  if(gait<.025||turn<.96||p.down){v.feet=null;return null;}
+  const result=[],speed=Math.hypot(v.vx,v.vy),stride=H*.15;
+  const ux=speed>H*.02?v.vx/speed:face,uy=speed>H*.02?v.vy/speed:0;
+  if(!v.feet)v.feet=[null,null];
+  for(let i=0;i<2;i++){
+    const q=((v.phase+i*.5)%1+1)%1,swing=q>=.58,offset=(i===0?1:-1)*H*.045;
+    let foot=v.feet[i];
+    const neutral=[p.x+offset*scale,p.y];
+    if(!foot){foot={x:neutral[0],y:neutral[1],swing:false,fromX:neutral[0],fromY:neutral[1],toX:neutral[0],toY:neutral[1]};v.feet[i]=foot;}
+    if(dt>0){
+      if(swing&&!foot.swing){
+        foot.fromX=foot.x;foot.fromY=foot.y;
+        foot.toX=neutral[0]+ux*stride;foot.toY=neutral[1]+uy*stride;
+      }
+      if(swing){const t=ease((q-.58)/.42);foot.x=foot.fromX+(foot.toX-foot.fromX)*t;foot.y=foot.fromY+(foot.toY-foot.fromY)*t;}
+      else if(foot.swing){foot.x=foot.toX;foot.y=foot.toY;}
+      // Prevent unreachable foot targets after low-frame-rate jumps or collision displacement.
+      const rx=foot.x-neutral[0],ry=foot.y-neutral[1],d=Math.hypot(rx,ry),max=H*.26;
+      if(d>max){foot.x=neutral[0]+rx*max/d;foot.y=neutral[1]+ry*max/d;}
+      foot.swing=swing;
+    }
+    const lift=swing?H*.10*Math.sin(PI*(q-.58)/.42):0;
+    result.push([(foot.x-p.x)/scale,animClamp(foot.y-p.y,-H*.19,H*.12)-lift]);
+  }
+  return result;
 }
 // A joint-constrained, two-link visual leg. Floor contact is a local pose target,
 // not a collision rule. Limb lengths remain constant, including on large fighters.
@@ -1507,9 +1546,9 @@ function articulatedFighter(p){
   {const hq=(T-(p.hopAt||-9))/(p.hopDur||.3),k=hq>=0&&hq<1?1-Math.sin(Math.PI*hq)*.4:1;ctx.fillStyle='rgba(0,0,0,.28)';ctx.beginPath();ctx.ellipse(p.x,p.y,16*s*k,5*s*k,0,0,7);ctx.fill();}
   if(p.buffT>0){ctx.fillStyle='rgba(255,90,40,.18)';ctx.beginPath();ctx.ellipse(p.x,p.y-H*.5,H*.42,H*.62,0,0,7);ctx.fill();}
   if(p.wardT>0){ctx.strokeStyle='rgba(159,215,255,.7)';ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(p.x,p.y-H*.5,H*.45,H*.65,0,0,7);ctx.stroke();}
-  const {P,gait,dir}=articulatedPose(p,T);
+  const motion=articulatedPose(p,T,H),{P,gait,dir,face,turn,weight}=motion;
   const hq=(T-(p.hopAt||-9))/(p.hopDur||.3),lift=hq>=0&&hq<1&&!p.down?Math.sin(Math.PI*hq)*H*.24:0;
-  ctx.save();if(p.hidT>.8&&!p.down)ctx.globalAlpha=.5;ctx.translate(p.x,p.y-lift);ctx.scale(p.f,1);
+  ctx.save();if(p.hidT>.8&&!p.down)ctx.globalAlpha=.5;ctx.translate(p.x,p.y-lift);ctx.scale(face*turn,1);
   let fall=0,rotation=0;
   if(p.down){fall=ease((T-p.downAt)/.68);rotation=-fall*1.48;const limp={lean:-.08,head:-.3,tF:1.05,sF:1.85,tB:1.85,sB:1.38,uF:2.4,fF:2.6,uB:2.8,fB:3};Object.assign(P,lerpP(P,withP(P,limp),fall));}
   else if(p.upAt&&T-p.upAt<.9){const q=T-p.upAt;fall=q<.35?ease(q/.35):1-ease((q-.35)/.55);rotation=-fall*1.1;}
@@ -1518,14 +1557,15 @@ function articulatedFighter(p){
   // legs
   const vert=(t,sn)=>L.th*Math.sin(t)+L.sh*Math.sin(sn);
   const originalHip=-Math.max(vert(P.tF,P.sF),vert(P.tB,P.sB));
-  const hipY=originalHip*(1-gait)+(-H*.445+Math.cos(p.walk*2)*H*.012)*gait,hipX=P.dx*s;
+  const hipY=originalHip*(1-gait)+(-H*.425+Math.cos(motion.v.phase*4*PI)*H*.010)*gait,hipX=P.dx*s;
   const hipF=[hipX+1.15*s,hipY],hipB=[hipX-1.15*s,hipY];
   const localF=pt(hipF[0],hipF[1],P.tF,L.th),localB=pt(hipB[0],hipB[1],P.tB,L.th);
   const endF=pt(localF[0],localF[1],P.sF,L.sh),endB=pt(localB[0],localB[1],P.sB,L.sh);
-  const wf=walkFoot(p.walk,0,dir,H),wb=walkFoot(p.walk,.5,dir,H);
-  const leg=(hip,knee,foot,w)=>gait<.001?[knee,foot]:visualLeg(hip[0],hip[1],foot[0]*(1-gait)+(hip[0]+w[0])*gait,foot[1]*(1-gait)+w[1]*gait,L.th,L.sh);
-  const [kneeF,footF]=leg(hipF,localF,endF,wf),[kneeB,footB]=leg(hipB,localB,endB,wb);
-  const toe=(foot,phase)=>{const lift=Math.max(0,-foot[1]/H),angle=gait*Math.min(.65,lift*4)*Math.sin(p.walk+phase);return [foot[0]+L.ft*Math.cos(angle),Math.min(0,foot[1]+L.ft*Math.sin(angle))]};
+  const plants=lift>0||fall>0?null:plantedFeet(p,H,motion);if(!plants&&(lift>0||fall>0))motion.v.feet=null;
+  const wf=walkFoot(motion.v.phase*2*PI,0,dir,H),wb=walkFoot(motion.v.phase*2*PI,.5,dir,H);
+  const leg=(hip,knee,foot,w,i)=>{if(gait<.001||lift>0||fall>0)return [knee,foot];const goal=plants?plants[i]:[hip[0]+w[0],w[1]];return visualLeg(hip[0],hip[1],foot[0]*(1-gait)+goal[0]*gait,foot[1]*(1-gait)+goal[1]*gait,L.th,L.sh);};
+  const [kneeF,footF]=leg(hipF,localF,endF,wf,0),[kneeB,footB]=leg(hipB,localB,endB,wb,1);
+  const toe=(foot,phase)=>{const lift=Math.max(0,-foot[1]/H),angle=gait*Math.min(.65,lift*4)*Math.sin(p.walk+phase);return [foot[0]+L.ft*Math.cos(angle),foot[1]+L.ft*Math.sin(angle)]};
   const toeF=toe(footF,0),toeB=toe(footB,PI);
   // torso
   const waist=pt(hipX,hipY,-HALF+P.lean*.6,L.sp*.48);
@@ -1533,7 +1573,7 @@ function articulatedFighter(p){
   const ha=P.lean+P.head*.6;
   const nk=[ch[0]+Math.sin(ha)*L.nk,ch[1]-Math.cos(ha)*L.nk];
   const hd=[nk[0]+Math.sin(ha)*L.hr,nk[1]-Math.cos(ha)*L.hr];
-  const shF=[ch[0]+1.2*s,ch[1]+L.hr*.3],shB=[ch[0]-1.2*s,ch[1]+L.hr*.3];
+  const shF=[ch[0]+(1.2-weight*.45)*s,ch[1]+L.hr*.3+weight*s*.28],shB=[ch[0]-(1.2-weight*.45)*s,ch[1]+L.hr*.3-weight*s*.28];
   // arms
   let elF=pt(shF[0],shF[1],P.uF,L.ua),haF=pt(elF[0],elF[1],P.fF,L.fa);
   const wk=p.wk,fm=fam(wk),wAng=P.fF+P.wF,shooting=(p.swing==='shoot')&&(p.state!=='idle');
