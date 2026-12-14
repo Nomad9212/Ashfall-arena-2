@@ -29,7 +29,7 @@ header p{margin:4px 0 0;color:var(--dim);font-size:15px}
 </style>
 <header class="wrap">
   <h1>The Crucible · fight simulator</h1>
-  <small style="color:var(--gold)">CURRENT BUILD · World Models 01</small>
+  <small style="color:var(--gold)">CURRENT BUILD · Mixed Match Fix 01</small>
   <p>Ashmere · Year 755. Put two fighters in, ring the bell, and let their stats fight it out.</p>
 </header>
 
@@ -66,9 +66,9 @@ canvas{display:block;width:100%;height:auto;aspect-ratio:16/10}
 </style>
 <main class="wrap">
   <div class="corners">
-    <div class="corner r"><label for="selR">Red corner</label><select id="selR"></select><label for="clsR" style="margin-top:6px">Class</label><select id="clsR"></select><label for="weaponR" style="margin-top:6px">Primary weapon</label><select id="weaponR"></select><label for="backupR" style="margin-top:6px">Backup weapon</label><select id="backupR"></select></div>
+    <div class="corner r"><label for="kindR">Red corner</label><select id="kindR" aria-label="Red corner roster type"><option value="fighter">Fighters</option><option value="beast">Beasts</option><option value="all" selected>All entries</option></select><label for="selR">Combatant</label><select id="selR"></select><label for="clsR" style="margin-top:6px">Class</label><select id="clsR"></select><label for="weaponR" style="margin-top:6px">Primary weapon</label><select id="weaponR"></select><label for="backupR" style="margin-top:6px">Backup weapon</label><select id="backupR"></select></div>
     <div class="vs">VS</div>
-    <div class="corner b"><label for="selB">Blue corner</label><select id="selB"></select><label for="clsB" style="margin-top:6px">Class</label><select id="clsB"></select><label for="weaponB" style="margin-top:6px">Primary weapon</label><select id="weaponB"></select><label for="backupB" style="margin-top:6px">Backup weapon</label><select id="backupB"></select><label for="cntB" style="margin-top:6px">How many</label><input id="cntB" type="number" min="1" max="30" value="1" inputmode="numeric" style="width:100%"></div>
+    <div class="corner b"><label for="kindB">Blue corner</label><select id="kindB" aria-label="Blue corner roster type"><option value="fighter">Fighters</option><option value="beast">Beasts</option><option value="all" selected>All entries</option></select><label for="selB">Combatant</label><select id="selB"></select><label for="clsB" style="margin-top:6px">Class</label><select id="clsB"></select><label for="weaponB" style="margin-top:6px">Primary weapon</label><select id="weaponB"></select><label for="backupB" style="margin-top:6px">Backup weapon</label><select id="backupB"></select><label for="cntB" style="margin-top:6px">How many</label><input id="cntB" type="number" min="1" max="30" value="1" inputmode="numeric" style="width:100%"></div>
   </div>
 
   <div class="hud">
@@ -100,6 +100,7 @@ canvas{display:block;width:100%;height:auto;aspect-ratio:16/10}
     <select id="mtype" aria-label="Match type"><option value="filed">Match: gear as filed</option><option value="nomagic">Match: as equipped, no guns or magic</option><option value="condemned">Match: Condemned Slot</option><option value="bare">Match: bare hands</option></select>
   </div>
   <p id="rule" style="color:var(--dim);font-size:14px;margin:-4px 0 12px"></p>
+  <p id="matchupStatus" role="status" style="color:var(--gold);font-size:14px;margin:0 0 12px"></p>
   <details class="card" open style="margin-bottom:12px"><summary style="cursor:pointer;color:var(--gold);font-weight:700">Physical condition</summary><p style="font-size:13px;color:var(--dim);margin:6px 0">Optional fictional injury states and dropped melee equipment. Reset each bout. Critical hits retain their existing damage multiplier.</p><div id="injuryReport" style="font-size:14px;white-space:pre-line" role="status">Ring the bell to inspect fighters.</div></details>
 </main>
 
@@ -1219,13 +1220,17 @@ const byId=id=>all().find(f=>f.id===id);
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
-function fillSelects(){
-  const vR=$('selR').value||'brick',vB=$('selB').value||'slate';
-  const srcs=[...new Set(all().map(f=>f.src))];
-  const opts=srcs.map(g=>`<optgroup label="${esc(g)}">`+all().filter(f=>f.src===g).map(f=>`<option value="${esc(f.id)}">${esc(f.full||f.name)}${f.custom?' ★':''}</option>`).join('')+'</optgroup>').join('');
-  $('selR').innerHTML=opts;$('selB').innerHTML=opts;
-  $('selR').value=byId(vR)?vR:'brick';$('selB').value=byId(vB)?vB:'slate';
+function fillCorner(side,preferred){
+  const sel=$('sel'+side),kind=$('kind'+side).value,prior=preferred||sel.value||(side==='R'?'brick':'slate');
+  const roster=all().filter(f=>kind==='all'||(kind==='beast'?!!f.beast:!f.beast));
+  const srcs=[...new Set(roster.map(f=>f.src))];
+  sel.innerHTML=srcs.map(g=>`<optgroup label="${esc(g)}">`+roster.filter(f=>f.src===g).map(f=>`<option value="${esc(f.id)}">${esc(f.full||f.name)}${f.custom?' ★':''}</option>`).join('')+'</optgroup>').join('');
+  const fallback=side==='R'?'brick':'slate';
+  sel.value=roster.some(f=>f.id===prior)?prior:roster.some(f=>f.id===fallback)?fallback:roster[0]?.id||'';
+  sel.disabled=roster.length===0;
 }
+function fillSelects(){fillCorner('R');fillCorner('B');}
+function selectCorner(side,id){const f=byId(id);if(!f)return false;const k=$('kind'+side);if(k.value!=='all'&&k.value!==(f.beast?'beast':'fighter'))k.value=f.beast?'beast':'fighter';fillCorner(side,id);return true;}
 fillSelects();
 const GROUPS=['Martial','Caster','Support','Technical','Leader'],TORD=['Base','Evolved','Fusion','Unique'];
 const clsOpts='<option value="">No class</option>'+GROUPS.map(g=>`<optgroup label="${g}">`+CLASSES.filter(c=>c.c===g).sort((a,b)=>TORD.indexOf(a.t)-TORD.indexOf(b.t)||a.n.localeCompare(b.n)).map(c=>`<option value="${esc(c.n)}">${esc(c.n)} · ${c.t}</option>`).join('')+'</optgroup>').join('');
@@ -1244,7 +1249,8 @@ function syncWeapons(side){
   p.title=p.disabled?'Equipment fixed by current match rules or creature type':'Override melee equipment for this match only';
 }
 function readWeapons(){return ['R','B'].map(side=>{const p=$('weapon'+side),b=$('backup'+side);return p.disabled||!validWeapon(p.value)?null:{primary:p.value,backup:b.disabled?'none':b.value};});}
-const defCls=()=>{setCls('clsR',byId($('selR').value));setCls('clsB',byId($('selB').value));syncWeapons('R');syncWeapons('B');};
+function syncCorner(side){setCls('cls'+side,byId($('sel'+side).value));syncWeapons(side);}
+const defCls=()=>{syncCorner('R');syncCorner('B');};
 defCls();
 
 /* ---------- canvas ---------- */
@@ -1433,7 +1439,7 @@ function addFx(kind,p,dmg,src,extra){
 
 function start(){
   const a=byId($('selR').value),b=byId($('selB').value);
-  if(!a||!b)return;
+  if(!a||!b){$('matchupStatus').textContent='Choose one combatant in each corner first.';return;}
   logEl.innerHTML='';logN=0;parts=[];stains=[];cueClock=0;cueCache=new WeakMap();cueDrops=new WeakMap();
   freshMap();
   match=newMatch(a,b,Object.assign(opts(),{map:CURMAP}),{log:addLog,fx:addFx});
@@ -2159,8 +2165,16 @@ $('physical').addEventListener('change',changed);
 $('pause').addEventListener('click',()=>{if(!running)return;paused=!paused;$('pause').textContent=paused?'Resume':'Pause';});
 $('speed').addEventListener('click',e=>{const bt=e.target.closest('button');if(!bt)return;speed=+bt.dataset.v;for(const x of $('speed').children)x.setAttribute('aria-pressed',x===bt);});
 const RULES={filed:'Everyone carries the weapons and armour on their file.',nomagic:'As equipped, no guns or magic: weapons and armour as filed, but firearms stay in the locker and no spell, mana skill or magic special can be used. Bows and thrown weapons are allowed.',condemned:'Condemned Slot: everyone fights in prison issue with an arena-approved knife — no armour, no runes. Raw magic still works.',bare:'Bare hands: no weapons on either side. Armour stays as filed.'};
-function changed(){$('rule').textContent=RULES[$('mtype').value];running=false;match=null;parts=[];stains=[];$('banner').classList.remove('on');$('go').textContent='Ring the bell';setHud();tape();render();$('oddsOut').innerHTML='<p>Runs the same matchup 500 times in an instant and counts who walks out.</p>';}
-$('selR').addEventListener('change',()=>{defCls();changed();});$('selB').addEventListener('change',()=>{defCls();changed();});$('clsR').addEventListener('change',changed);$('clsB').addEventListener('change',changed);$('cntB').addEventListener('change',changed);$('barrier').addEventListener('change',changed);$('mtype').addEventListener('change',()=>{syncWeapons('R');syncWeapons('B');changed();});
+function changed(){updateMatchupStatus();$('rule').textContent=RULES[$('mtype').value];running=false;match=null;parts=[];stains=[];$('banner').classList.remove('on');$('go').textContent='Ring the bell';setHud();tape();render();$('oddsOut').innerHTML='<p>Runs the same matchup 500 times in an instant and counts who walks out.</p>';}
+function updateMatchupStatus(){
+  const a=byId($('selR').value),b=byId($('selB').value);
+  $('go').disabled=!a||!b;
+  $('matchupStatus').textContent=a&&b?a.name+' ('+(a.beast?'beast':'fighter')+') vs '+b.name+' ('+(b.beast?'beast':'fighter')+') — ready':'Choose one combatant in each corner.';
+}
+for(const side of ['R','B']){
+  $('kind'+side).addEventListener('change',()=>{fillCorner(side);syncCorner(side);changed();});
+  $('sel'+side).addEventListener('change',()=>{syncCorner(side);changed();});
+}$('clsR').addEventListener('change',changed);$('clsB').addEventListener('change',changed);$('cntB').addEventListener('change',changed);$('barrier').addEventListener('change',changed);$('mtype').addEventListener('change',()=>{syncWeapons('R');syncWeapons('B');changed();});
 for(const side of ['R','B']){for(const id of ['weapon'+side,'backup'+side])$(id).addEventListener('change',()=>{syncWeapons(side);changed();});}
 $('retrieve').addEventListener('change',changed);$('grapple').addEventListener('change',changed);$('ground').addEventListener('change',()=>{freshMap();changed();});
 $('trainBtn').addEventListener('click',()=>{
@@ -2211,7 +2225,7 @@ $('eSave').addEventListener('click',()=>{
   const f={id:'c'+Date.now(),name,full:name,weapon:$('eWeap').value,off:$('eOff').value||null,armour:+$('eArm').value,cls:$('eCls').value,stats:readStats(),custom:true};
   custom.push(f);
   try{localStorage.setItem(KEY,JSON.stringify(custom));}catch(e){}
-  fillSelects();$('selB').value=f.id;defCls();changed();
+  fillSelects();selectCorner('B',f.id);defCls();changed();
   $('eMsg').textContent=`${name} is saved and waiting in the blue corner.`;
 });
 function saveImp(){try{localStorage.setItem(IKEY,JSON.stringify(imported));}catch(e){}}
@@ -2231,7 +2245,7 @@ $('impGo').addEventListener('click',()=>{
   if(!got.length){$('impMsg').textContent="Nothing in that paste could be read as a character.";return;}
   let add=0,upd=0;
   for(const f of got){const i=imported.findIndex(x=>x.id===f.id);if(i>=0){imported[i]=f;upd++;}else{imported.push(f);add++;}}
-  saveImp();fillSelects();$('selB').value=got[got.length-1].id;defCls();changed();$('impText').value='';
+  saveImp();fillSelects();selectCorner('B',got[got.length-1].id);defCls();changed();$('impText').value='';
   $('impMsg').textContent=`${add} added${upd?`, ${upd} updated`:''}${skipped?`, ${skipped} skipped (species not recognised)`:''}. The last one is waiting in the blue corner.`;
 });
 $('impClear').addEventListener('click',()=>{imported=[];saveImp();fillSelects();defCls();changed();$('impMsg').textContent='Brought-in characters removed.';});
@@ -2243,7 +2257,7 @@ $('eDel').addEventListener('click',()=>{
   fillSelects();defCls();changed();$('eMsg').textContent=`${f.name} deleted.`;
 });
 
-size();setHud();tape();render();$('rule').textContent=RULES.filed;
+size();setHud();tape();render();updateMatchupStatus();$('rule').textContent=RULES.filed;
 }
 </script>
 </body>
