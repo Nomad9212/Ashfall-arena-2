@@ -29,7 +29,7 @@ header p{margin:4px 0 0;color:var(--dim);font-size:15px}
 </style>
 <header class="wrap">
   <h1>The Crucible · fight simulator</h1>
-  <small style="color:var(--gold)">CURRENT BUILD · Sculpted Models 01</small>
+  <small style="color:var(--gold)">CURRENT BUILD · Fighting Disciplines 01</small>
   <p>Ashmere · Year 755. Put two fighters in, ring the bell, and let their stats fight it out.</p>
 </header>
 
@@ -66,9 +66,9 @@ canvas{display:block;width:100%;height:auto;aspect-ratio:16/10}
 </style>
 <main class="wrap">
   <div class="corners">
-    <div class="corner r"><label for="kindR">Red corner</label><select id="kindR" aria-label="Red corner roster type"><option value="fighter">Fighters</option><option value="beast">Beasts</option><option value="all" selected>All entries</option></select><label for="selR">Combatant</label><select id="selR"></select><label for="clsR" style="margin-top:6px">Class</label><select id="clsR"></select><label for="weaponR" style="margin-top:6px">Primary weapon</label><select id="weaponR"></select><label for="backupR" style="margin-top:6px">Backup weapon</label><select id="backupR"></select><label for="scaleR" style="margin-top:6px">Visual size (%)</label><input id="scaleR" type="number" min="50" max="200" step="5" value="100" inputmode="numeric" style="width:100%"><small id="scaleInfoR" style="display:block;color:var(--dim);font-size:12px;margin-top:4px"></small></div>
+    <div class="corner r"><label for="kindR">Red corner</label><select id="kindR" aria-label="Red corner roster type"><option value="fighter">Fighters</option><option value="beast">Beasts</option><option value="all" selected>All entries</option></select><label for="selR">Combatant</label><select id="selR"></select><label for="clsR" style="margin-top:6px">Class</label><select id="clsR"></select><details class="discipline-settings" style="margin-top:8px"><summary style="cursor:pointer;color:var(--gold);font-size:14px">Fighting disciplines</summary><label for="disciplineR">Primary discipline</label><select id="disciplineR"></select><label for="skillR">Primary proficiency (0–100)</label><input id="skillR" type="number" min="0" max="100" step="5" value="70" inputmode="numeric" style="width:100%"><label for="secondaryR">Secondary discipline</label><select id="secondaryR"></select><label for="skill2R">Secondary proficiency (0–100)</label><input id="skill2R" type="number" min="0" max="100" step="5" value="40" inputmode="numeric" style="width:100%"><small id="disciplineInfoR" style="display:block;color:var(--dim);margin-top:4px"></small></details><label for="weaponR" style="margin-top:6px">Primary weapon</label><select id="weaponR"></select><label for="backupR" style="margin-top:6px">Backup weapon</label><select id="backupR"></select><label for="scaleR" style="margin-top:6px">Visual size (%)</label><input id="scaleR" type="number" min="50" max="200" step="5" value="100" inputmode="numeric" style="width:100%"><small id="scaleInfoR" style="display:block;color:var(--dim);font-size:12px;margin-top:4px"></small></div>
     <div class="vs">VS</div>
-    <div class="corner b"><label for="kindB">Blue corner</label><select id="kindB" aria-label="Blue corner roster type"><option value="fighter">Fighters</option><option value="beast">Beasts</option><option value="all" selected>All entries</option></select><label for="selB">Combatant</label><select id="selB"></select><label for="clsB" style="margin-top:6px">Class</label><select id="clsB"></select><label for="weaponB" style="margin-top:6px">Primary weapon</label><select id="weaponB"></select><label for="backupB" style="margin-top:6px">Backup weapon</label><select id="backupB"></select><label for="scaleB" style="margin-top:6px">Visual size (%)</label><input id="scaleB" type="number" min="50" max="200" step="5" value="100" inputmode="numeric" style="width:100%"><small id="scaleInfoB" style="display:block;color:var(--dim);font-size:12px;margin-top:4px"></small><label for="cntB" style="margin-top:6px">How many</label><input id="cntB" type="number" min="1" max="30" value="1" inputmode="numeric" style="width:100%"></div>
+    <div class="corner b"><label for="kindB">Blue corner</label><select id="kindB" aria-label="Blue corner roster type"><option value="fighter">Fighters</option><option value="beast">Beasts</option><option value="all" selected>All entries</option></select><label for="selB">Combatant</label><select id="selB"></select><label for="clsB" style="margin-top:6px">Class</label><select id="clsB"></select><details class="discipline-settings" style="margin-top:8px"><summary style="cursor:pointer;color:var(--gold);font-size:14px">Fighting disciplines</summary><label for="disciplineB">Primary discipline</label><select id="disciplineB"></select><label for="skillB">Primary proficiency (0–100)</label><input id="skillB" type="number" min="0" max="100" step="5" value="70" inputmode="numeric" style="width:100%"><label for="secondaryB">Secondary discipline</label><select id="secondaryB"></select><label for="skill2B">Secondary proficiency (0–100)</label><input id="skill2B" type="number" min="0" max="100" step="5" value="40" inputmode="numeric" style="width:100%"><small id="disciplineInfoB" style="display:block;color:var(--dim);margin-top:4px"></small></details><label for="weaponB" style="margin-top:6px">Primary weapon</label><select id="weaponB"></select><label for="backupB" style="margin-top:6px">Backup weapon</label><select id="backupB"></select><label for="scaleB" style="margin-top:6px">Visual size (%)</label><input id="scaleB" type="number" min="50" max="200" step="5" value="100" inputmode="numeric" style="width:100%"><small id="scaleInfoB" style="display:block;color:var(--dim);font-size:12px;margin-top:4px"></small><label for="cntB" style="margin-top:6px">How many</label><input id="cntB" type="number" min="1" max="30" value="1" inputmode="numeric" style="width:100%"></div>
   </div>
 
   <div class="hud">
@@ -586,6 +586,8 @@ function mk(def,side,opt){
     kit,bp,backT:0,holdT:null,act:null,buffT:0,wardT:0,hurtAt:-9,dodgeAt:-9,dodgeK:'lean',poseAt:-9,poseK:'',downAt:0,swing:'jab',wdur:.2,alt:false,mv:false,reckless:false,saves:1+kit.defy,
     pDodge:kit.dodge+(lo.arm===0?kit.unarmDodge:0),hreg:kit.hreg*.0015,mreg:kit.mreg*1.2,
     low:false,gassed:false,walk:0,seed:Math.random()*6.28,down:false,dmgDone:0,hits:0};
+  me.disciplines=resolveDisciplines(def,opt,side);
+  applyDisciplineBias(me);
   applyCareer(me,opt.car&&opt.car[side],opt.ids&&opt.ids[1-side]);
   return me;
 }
@@ -800,7 +802,7 @@ function think(me,op,dt,m){
   if(me.state==='wind'){me.t-=dt;if(me.t<=0){resolve(me,op,m,false);me.state='rec';me.t=.16;}return;}
   if(me.state==='rec'){me.t-=dt;if(me.t<=0){me.state='idle';if(Math.random()<me.bp.retreat+(me.hp/me.max<.3&&me.bp.patience>.5?.3:0))backstep(me,m,.3+Math.random()*.4);}return;}
   if(seekDropped(me,m,dt))return;
-  if(m.grappling&&canGrapple(me,m)&&canGrapple(op,m)&&Math.hypot(me.x-op.x,me.y-op.y)<=38*(me.sz+op.sz)*.5&&Math.random()<dt*.85&&startGrapple(me,op,m))return;
+  if(m.grappling&&canGrapple(me,m)&&canGrapple(op,m)&&Math.hypot(me.x-op.x,me.y-op.y)<=38*(me.sz+op.sz)*.5&&Math.random()<dt*.85*grappleStyle(me)&&startGrapple(me,op,m))return;
   const stR=me.st/me.stMax;
   if(!me.gassed&&stR<.18){me.gassed=true;m.log(`${me.nm} is sucking air now. The hands are coming down.`,me.side);}
   if(stR>.5)me.gassed=false;
@@ -919,6 +921,58 @@ function think(me,op,dt,m){
   }
 }
 
+// AA-C13. Stylized, fictional game profiles, not measured martial arts effectiveness.
+const DISCIPLINES={
+ boxing:{name:'Boxing',kind:'unarmed',moves:['jab','jab','hook','upper'],motion:'bounce',bias:{circle:.13,foot:.045,patience:.08}},
+ muaythai:{name:'Muay Thai',kind:'unarmed',moves:['jab','hook','kick','upper'],motion:'upright',bias:{aggr:.09,circle:-.06},clinch:1.1},
+ kickboxing:{name:'Kickboxing',kind:'unarmed',moves:['jab','hook','kick','kick'],motion:'bounce',bias:{circle:.09,foot:.04}},
+ karate:{name:'Karate',kind:'unarmed',moves:['jab','jab','kick'],motion:'long',bias:{patience:.13,range:.08}},
+ taekwondo:{name:'Taekwondo',kind:'unarmed',moves:['kick','flamingo','kick','jab'],motion:'long',bias:{circle:.12,foot:.04}},
+ wrestling:{name:'Wrestling',kind:'unarmed',moves:['jab','hook'],motion:'low',bias:{range:-.10,aggr:.08},clinch:1.5},
+ judo:{name:'Judo',kind:'unarmed',moves:['jab','hook'],motion:'upright',bias:{patience:.10,range:-.07},clinch:1.45},
+ bjj:{name:'Brazilian Jiu-Jitsu',kind:'unarmed',moves:['jab','hook'],motion:'low',bias:{range:-.08,patience:.06},clinch:1.4},
+ sambo:{name:'Sambo',kind:'unarmed',moves:['jab','hook','kick'],motion:'low',bias:{aggr:.07,range:-.06},clinch:1.35},
+ mma:{name:'MMA',kind:'unarmed',moves:['jab','hook','upper','kick'],motion:'mixed',bias:{circle:.05,patience:.04},clinch:1.2},
+ hema:{name:'HEMA',kind:'blade',moves:['slash','backslash','thrust','overhead'],motion:'weapon',bias:{patience:.09,circle:.05}},
+ kenjutsu:{name:'Kenjutsu',kind:'blade',moves:['slash','overhead','thrust'],motion:'weapon',bias:{patience:.10,circle:-.05}}
+};
+function disciplineChoice(v){
+ if(!v||!Object.prototype.hasOwnProperty.call(DISCIPLINES,v.id))return null;
+ const n=Number(v.skill);return {id:v.id,skill:Number.isFinite(n)?Math.max(0,Math.min(100,n)):0};
+}
+function resolveDisciplines(def,opt,side){
+ if(def.beast)return [];
+ const o=opt.disciplines&&opt.disciplines[side];if(!o)return [];
+ const a=disciplineChoice(o.primary),b=disciplineChoice(o.secondary);
+ return [a,b&&a&&a.id===b.id?null:b].filter(Boolean);
+}
+function disciplineCompatible(id,wk){
+ const d=DISCIPLINES[id];if(!d)return false;
+ return d.kind==='unarmed'?['fists','knuckles'].includes(wk):['shortsword','sword','thrust','greatsword','blades','bladeside','polesword'].includes(wk);
+}
+function activeDisciplines(f){
+ return (f.disciplines||[]).filter(d=>d.skill>0&&disciplineCompatible(d.id,f.wk));
+}
+function stylePresentation(f){return activeDisciplines(f)[0]||null;}
+function applyDisciplineBias(f){
+ const ds=activeDisciplines(f);for(const [i,v] of ds.entries()){
+  const d=DISCIPLINES[v.id],w=v.skill/100*(i===0?1:.45);
+  for(const k of Object.keys(d.bias))f.bp[k]+=d.bias[k]*w;
+  if(!f.bp.tags.includes(d.name))f.bp.tags.push(d.name);
+ }
+ const bounds={aggr:[.1,1],circle:[0,1.2],patience:[0,.9],range:[.6,1.5],foot:[.8,1.25]};
+ for(const k of Object.keys(bounds))f.bp[k]=Math.max(bounds[k][0],Math.min(bounds[k][1],f.bp[k]));
+}
+function disciplineAnimation(f,r){
+ const ds=activeDisciplines(f);if(!ds.length)return null;
+ const a=ds[0],b=ds[1],wa=a.skill/100,wb=b?b.skill/100*.35:0,coverage=Math.min(.95,wa+wb);
+ if(r>=coverage)return null;
+ const t=r/coverage,p=wa/(wa+wb),v=b&&t>=p?b:a,local=v===a?t/Math.max(.001,p):(t-p)/Math.max(.001,1-p),moves=DISCIPLINES[v.id].moves;
+ return moves[Math.min(moves.length-1,Math.max(0,Math.floor(local*moves.length)))];
+}
+function grappleStyle(f){
+ return activeDisciplines(f).reduce((x,v,i)=>x+((DISCIPLINES[v.id].clinch||1)-1)*v.skill/100*(i===0?1:.45),1);
+}
 function profileFor(def,kit,st){
   const bp={range:1,aggr:.5,circle:.5,retreat:.15,patience:.2,kite:0,foot:1,temper:0,bait:0,rally:0,cover:0,skill:0,tags:[]};
   const cls=(kit.cls||'').toLowerCase(),tx=(def.style||'').toLowerCase();
@@ -963,6 +1017,7 @@ function swingKind(me){
   if(me.d.beast&&me.d.body!=='humanoid')return 'bite';
   if(a&&a.type==='bolt'||k==='flame')return 'cast';
   if(a&&a.type==='shot')return 'shoot';
+  const styleMove=disciplineAnimation(me,r);if(styleMove)return styleMove;
   if(k==='fists'||k==='knuckles'){const ma=me.kit&&/martial|monk|kensei|pit champion|dualist/i.test(me.kit.cls||'')||me.cfg;return me.cfg?(r<.25?'jab':r<.45?'hook':r<.58?'upper':r<.88?'flamingo':'kick'):(r<.32?'jab':r<.55?'hook':r<.72?'upper':ma&&r<.86?'flamingo':'kick');}
   if(k==='claws')return r<.5?'slash':r<.75?'backslash':'upper';
   if(/spear|knife|short|thrust|bladeside/.test(k)&&k!=='shortsword')return r<.7?'thrust':'slash';
@@ -1251,7 +1306,26 @@ function syncWeapons(side){
   p.title=p.disabled?'Equipment fixed by current match rules or creature type':'Override melee equipment for this match only';
 }
 function readWeapons(){return ['R','B'].map(side=>{const p=$('weapon'+side),b=$('backup'+side);return p.disabled||!validWeapon(p.value)?null:{primary:p.value,backup:b.disabled?'none':b.value};});}
-function syncCorner(side){setCls('cls'+side,byId($('sel'+side).value));syncWeapons(side);syncScale(side);}
+function syncDiscipline(side){
+ const f=byId($('sel'+side).value),a=$('discipline'+side),b=$('secondary'+side),s=$('skill'+side),s2=$('skill2'+side),reset=a.dataset.fighter!==String(f&&f.id);
+ const prev=reset?'auto':a.value,prev2=reset?'none':b.value;
+ if(reset||!a.options.length){
+   a.innerHTML='<option value="auto">Original style</option>'+Object.entries(DISCIPLINES).map(([id,d])=>'<option value="'+id+'">'+esc(d.name)+'</option>').join('');
+   b.innerHTML='<option value="none">None</option>'+Object.entries(DISCIPLINES).map(([id,d])=>'<option value="'+id+'">'+esc(d.name)+'</option>').join('');
+   a.dataset.fighter=String(f&&f.id);a.value=prev;b.value=prev2;if(reset){s.value='70';s2.value='40';}
+ }
+ if(a.value===b.value)b.value='none';
+ a.disabled=b.disabled=!f||!!f.beast;s.disabled=a.disabled||a.value==='auto';s2.disabled=b.disabled||b.value==='none';
+ const lo=f?loadout(f,$('mtype').value,readWeapons()[side==='R'?0:1]):null;
+ const styles=[a.value,b.value].filter(id=>DISCIPLINES[id]);const mismatches=styles.filter(id=>lo&&!disciplineCompatible(id,lo.ws[0]));
+ $('disciplineInfo'+side).textContent=a.disabled?'Creature behavior remains unchanged.':mismatches.length?'Style activates when compatible equipment is held.':'Match-only style; original dossier preserved.';
+}
+function readDisciplines(){return ['R','B'].map(side=>{
+ const a=$('discipline'+side),b=$('secondary'+side);
+ if(a.disabled)return null;
+ return {primary:disciplineChoice({id:a.value,skill:$('skill'+side).value}),secondary:disciplineChoice({id:b.value,skill:$('skill2'+side).value})};
+});}
+function syncCorner(side){setCls('cls'+side,byId($('sel'+side).value));syncWeapons(side);syncScale(side);syncDiscipline(side);}
 const defCls=()=>{syncCorner('R');syncCorner('B');};
 
 /* ---------- canvas ---------- */
@@ -1620,6 +1694,8 @@ const ease=t=>t<0?0:t>1?1:t*t*(3-2*t);
 const fam=k=>/fists|knuckles|claws|slam|nip|bite|maul|fangs|pincer|rend/.test(k)?'hand':k==='spear'?'spear':/heavy|axe|greatsword|polesword/.test(k)?'two':k==='flame'?'cast':/knife|short$/.test(k)?'knife':'blade';
 function guardPose(p){
   const base={lean:.08,crouch:.03,tF:1.25,sF:1.75,tB:1.95,sB:1.8,uF:1,fF:-.4,uB:1.3,fB:-1,wF:-.6,head:0,dx:0};
+  const style=stylePresentation(p);
+  if(style){const motion=DISCIPLINES[style.id].motion,poses={bounce:{lean:.12,crouch:.07,uF:1.16,fF:-1.13,uB:1.26,fB:-1.45},upright:{lean:.03,crouch:.02,uF:.85,fF:-1.25,uB:1.05,fB:-1.35},long:{lean:-.08,crouch:.02,tF:1.16,tB:2.05,uF:.80,fF:-.70,uB:1.34,fB:-1.25},low:{lean:.21,crouch:.14,tF:1.16,tB:2.02,uF:.70,fF:-.40,uB:.95,fB:-.55},mixed:{lean:.14,crouch:.08,uF:.96,fF:-.95,uB:1.2,fB:-1.2},weapon:{lean:.04,crouch:.04,uF:.72,fF:-.55,wF:-.65,uB:1.04,fB:-.55}};return withP(base,{...poses[motion],wF:motion==='weapon'?-.65:0});}
   switch(fam(p.wk)){
     case 'hand':return withP(base,{lean:.14,crouch:.06,uF:1.1,fF:-.95,uB:1.35,fB:-1.25,wF:0});
     case 'spear':return withP(base,{uF:.8,fF:.15,wF:-.25,uB:1.1});
@@ -1664,6 +1740,7 @@ function poseOf(p,T){
   }else{
     const b=Math.sin(T*3.2+p.seed)*.012;g.crouch+=b;g.uF+=b*2;g.uB+=b*2;
   }
+  const style=stylePresentation(p);if(style&&!p.down&&p.state==='idle'){const motion=DISCIPLINES[style.id].motion;if(motion==='bounce'){g.crouch+=Math.sin(T*8+p.seed)*.018;g.head+=Math.sin(T*5+p.seed)*.07;}else if(motion==='low'){g.lean+=Math.sin(T*3+p.seed)*.035;}}
   let P=g;
   if(p.state==='wind'||p.state==='rec'){
     const sw=SW[p.swing]||SW.slash,Wp=withP(g,sw[0]),Sp=withP(g,sw[1]);
@@ -2245,7 +2322,9 @@ function tape(){
     `<tr><td>Weapons</td><td>${esc(gA.w)}</td><td>${esc(gB.w)}</td></tr>`+
     `<tr><td>Armour</td><td>${esc(gA.a)}</td><td>${esc(gB.a)}</td></tr>`+
     rows.map(([n,x,y])=>`<tr><td>${n}</td><td class="${+x>+y?'w':''}">${x}</td><td class="${+y>+x?'w':''}">${y}</td></tr>`).join('');
-  const mkA=mk(a,0,{inB,type:$('mtype').value,weapons:ws,cls:[clsVal('clsR',a),'']}),mkB=mk(b,1,{inB,type:$('mtype').value,weapons:ws,cls:['',clsVal('clsB',b)]});
+  const disciplines=readDisciplines(),mkA=mk(a,0,{inB,type:$('mtype').value,weapons:ws,disciplines,cls:[clsVal('clsR',a),'']}),mkB=mk(b,1,{inB,type:$('mtype').value,weapons:ws,disciplines,cls:['',clsVal('clsB',b)]});
+  const ds=f=>f.disciplines.map(v=>DISCIPLINES[v.id].name+' '+v.skill+'/100'+(disciplineCompatible(v.id,f.wk)?'':' (inactive)')).join(' / ')||'Original style';
+  $('cmp').innerHTML+='<tr><td>Disciplines</td><td>'+esc(ds(mkA))+'</td><td>'+esc(ds(mkB))+'</td></tr>';
   const kA=mkA.kit,kB=mkB.kit;
   const sk=k=>k.cls?k.act.map(a=>esc(a.n)).join(', ')||'—':'—';
   const ps=(k,arm)=>{const o=[];if(k.dodge)o.push('evasion');if(k.tough)o.push('toughness');if(k.crit)o.push('crits');if(k.dmg)o.push('damage');if(k.counter)o.push('counters');if(k.defy)o.push('refuses to fall');if(k.stam)o.push('stamina');if(k.hreg)o.push('heals over time');if(k.mreg)o.push('mana regen');if(k.unarmDodge)o.push(arm&&arm!=='None'?'unarmoured defence (off: wearing armour)':'unarmoured defence');return o.join(', ')||'—';};
@@ -2258,7 +2337,7 @@ let careers={};try{careers=JSON.parse(localStorage.getItem(CKEY)||'{}')||{};}cat
 const saveCar=()=>{try{localStorage.setItem(CKEY,JSON.stringify(careers));}catch(e){}};
 const carOf=id=>careers[id]||(careers[id]=newCareer());
 let CURMAP=genMap('arena');
-const opts=()=>{const a=$('selR').value,b=$('selB').value;const fa=byId(a),fb=byId(b);return {physical:$('physical').checked,retrieve:$('retrieve').checked,grappling:$('grapple').checked,weapons:readWeapons(),inB:$('barrier').checked,type:$('mtype').value,cls:[$('clsR').value,$('clsB').value],ground:$('ground').value,count:Math.max(1,Math.min(30,+$('cntB').value||1)),ids:[a,b],car:[fa&&fa.beast?null:carOf(a),fb&&fb.beast?null:carOf(b)]};};
+const opts=()=>{const a=$('selR').value,b=$('selB').value;const fa=byId(a),fb=byId(b);return {physical:$('physical').checked,retrieve:$('retrieve').checked,grappling:$('grapple').checked,disciplines:readDisciplines(),weapons:readWeapons(),inB:$('barrier').checked,type:$('mtype').value,cls:[$('clsR').value,$('clsB').value],ground:$('ground').value,count:Math.max(1,Math.min(30,+$('cntB').value||1)),ids:[a,b],car:[fa&&fa.beast?null:carOf(a),fb&&fb.beast?null:carOf(b)]};};
 const freshMap=()=>{CURMAP=genMap($('ground').value);MAP=CURMAP;size();};
 const clsVal=(sel,f)=>$(sel).value==='@built'?f.cls:$(sel).value;
 $('go').addEventListener('click',start);
@@ -2291,8 +2370,8 @@ for(const side of ['R','B']){
   $('scale'+side).addEventListener('change',()=>{const e=$('scale'+side);e.value=String(Math.round(scalePercent(side==='R'?0:1)*100));syncScale(side);render();});
   $('kind'+side).addEventListener('change',()=>{fillCorner(side);syncCorner(side);changed();});
   $('sel'+side).addEventListener('change',()=>{syncCorner(side);changed();});
-}$('clsR').addEventListener('change',changed);$('clsB').addEventListener('change',changed);$('cntB').addEventListener('change',changed);$('barrier').addEventListener('change',changed);$('mtype').addEventListener('change',()=>{syncWeapons('R');syncWeapons('B');changed();});
-for(const side of ['R','B']){for(const id of ['weapon'+side,'backup'+side])$(id).addEventListener('change',()=>{syncWeapons(side);changed();});}
+}$('clsR').addEventListener('change',changed);$('clsB').addEventListener('change',changed);$('cntB').addEventListener('change',changed);$('barrier').addEventListener('change',changed);$('mtype').addEventListener('change',()=>{for(const side of ['R','B']){syncWeapons(side);syncDiscipline(side);}changed();});
+for(const side of ['R','B']){for(const id of ['weapon'+side,'backup'+side])$(id).addEventListener('change',()=>{syncWeapons(side);syncDiscipline(side);changed();});for(const id of ['discipline'+side,'secondary'+side,'skill'+side,'skill2'+side])$(id).addEventListener('change',()=>{syncDiscipline(side);changed();});}
 $('retrieve').addEventListener('change',changed);$('grapple').addEventListener('change',changed);$('ground').addEventListener('change',()=>{freshMap();changed();});
 $('trainBtn').addEventListener('click',()=>{
   const a=byId($('selR').value),b=byId($('selB').value);if(!a||!b)return;
