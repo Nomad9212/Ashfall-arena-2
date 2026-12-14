@@ -29,7 +29,7 @@ header p{margin:4px 0 0;color:var(--dim);font-size:15px}
 </style>
 <header class="wrap">
   <h1>The Crucible · fight simulator</h1>
-  <small style="color:var(--gold)">CURRENT BUILD · Mixed Match Fix 01</small>
+  <small style="color:var(--gold)">CURRENT BUILD · Model Scale 01</small>
   <p>Ashmere · Year 755. Put two fighters in, ring the bell, and let their stats fight it out.</p>
 </header>
 
@@ -66,9 +66,9 @@ canvas{display:block;width:100%;height:auto;aspect-ratio:16/10}
 </style>
 <main class="wrap">
   <div class="corners">
-    <div class="corner r"><label for="kindR">Red corner</label><select id="kindR" aria-label="Red corner roster type"><option value="fighter">Fighters</option><option value="beast">Beasts</option><option value="all" selected>All entries</option></select><label for="selR">Combatant</label><select id="selR"></select><label for="clsR" style="margin-top:6px">Class</label><select id="clsR"></select><label for="weaponR" style="margin-top:6px">Primary weapon</label><select id="weaponR"></select><label for="backupR" style="margin-top:6px">Backup weapon</label><select id="backupR"></select></div>
+    <div class="corner r"><label for="kindR">Red corner</label><select id="kindR" aria-label="Red corner roster type"><option value="fighter">Fighters</option><option value="beast">Beasts</option><option value="all" selected>All entries</option></select><label for="selR">Combatant</label><select id="selR"></select><label for="clsR" style="margin-top:6px">Class</label><select id="clsR"></select><label for="weaponR" style="margin-top:6px">Primary weapon</label><select id="weaponR"></select><label for="backupR" style="margin-top:6px">Backup weapon</label><select id="backupR"></select><label for="scaleR" style="margin-top:6px">Visual size (%)</label><input id="scaleR" type="number" min="50" max="200" step="5" value="100" inputmode="numeric" style="width:100%"><small id="scaleInfoR" style="display:block;color:var(--dim);font-size:12px;margin-top:4px"></small></div>
     <div class="vs">VS</div>
-    <div class="corner b"><label for="kindB">Blue corner</label><select id="kindB" aria-label="Blue corner roster type"><option value="fighter">Fighters</option><option value="beast">Beasts</option><option value="all" selected>All entries</option></select><label for="selB">Combatant</label><select id="selB"></select><label for="clsB" style="margin-top:6px">Class</label><select id="clsB"></select><label for="weaponB" style="margin-top:6px">Primary weapon</label><select id="weaponB"></select><label for="backupB" style="margin-top:6px">Backup weapon</label><select id="backupB"></select><label for="cntB" style="margin-top:6px">How many</label><input id="cntB" type="number" min="1" max="30" value="1" inputmode="numeric" style="width:100%"></div>
+    <div class="corner b"><label for="kindB">Blue corner</label><select id="kindB" aria-label="Blue corner roster type"><option value="fighter">Fighters</option><option value="beast">Beasts</option><option value="all" selected>All entries</option></select><label for="selB">Combatant</label><select id="selB"></select><label for="clsB" style="margin-top:6px">Class</label><select id="clsB"></select><label for="weaponB" style="margin-top:6px">Primary weapon</label><select id="weaponB"></select><label for="backupB" style="margin-top:6px">Backup weapon</label><select id="backupB"></select><label for="scaleB" style="margin-top:6px">Visual size (%)</label><input id="scaleB" type="number" min="50" max="200" step="5" value="100" inputmode="numeric" style="width:100%"><small id="scaleInfoB" style="display:block;color:var(--dim);font-size:12px;margin-top:4px"></small><label for="cntB" style="margin-top:6px">How many</label><input id="cntB" type="number" min="1" max="30" value="1" inputmode="numeric" style="width:100%"></div>
   </div>
 
   <div class="hud">
@@ -1249,14 +1249,63 @@ function syncWeapons(side){
   p.title=p.disabled?'Equipment fixed by current match rules or creature type':'Override melee equipment for this match only';
 }
 function readWeapons(){return ['R','B'].map(side=>{const p=$('weapon'+side),b=$('backup'+side);return p.disabled||!validWeapon(p.value)?null:{primary:p.value,backup:b.disabled?'none':b.value};});}
-function syncCorner(side){setCls('cls'+side,byId($('sel'+side).value));syncWeapons(side);}
+function syncCorner(side){setCls('cls'+side,byId($('sel'+side).value));syncWeapons(side);syncScale(side);}
 const defCls=()=>{syncCorner('R');syncCorner('B');};
-defCls();
 
 /* ---------- canvas ---------- */
 const cv=$('cv'),ctx=cv.getContext('2d');
 let k=1,dpr=1,bg=null;
 const COL=['#e0452b','#3d8bfd'];
+// AA-C11: visual dimensions, separate from simulation size and hit/reach rules.
+// Provisional game estimates, except known character heights. Quad height = shoulder height;
+// spiders = standing body height; wyvern = standing shoulder height. All dimensions in inches.
+const VISUAL_DIMENSIONS={
+ 'b-gnome':{height:30,source:'estimated'},
+ 'b-varn':{height:46,source:'estimated'},
+ 'b-wolf':{height:30,length:60,source:'estimated'},
+ 'b-hound':{height:34,length:66,source:'estimated'},
+ 'b-cat':{height:38,length:86,source:'estimated'},
+ 'b-bear':{height:53,length:90,source:'estimated'},
+ 'b-nightclaw':{height:45,length:96,source:'estimated'},
+ 'b-winterwolf':{height:47,length:100,source:'estimated'},
+ 'b-orthrus':{height:55,length:112,source:'estimated'},
+ 'b-thalvoryn':{height:66,length:130,source:'estimated'},
+ 'b-webstalker':{height:15,length:36,source:'estimated'},
+ 'b-camelspider':{height:32,length:65,source:'estimated'},
+ 'b-golem':{height:110,source:'estimated'},
+ 'b-wyvern':{height:90,length:220,source:'estimated'},
+ 'b-silkreaver':{height:60,length:132,source:'estimated'}
+};
+function visualDimensions(d){
+ if(VISUAL_DIMENSIONS[d.id])return VISUAL_DIMENSIONS[d.id];
+ const name=String(d.name||'')+' '+String(d.full||'');
+ if(/\bkestrel\b|\bnomad\b|\bharrow\b/i.test(name))return {height:71,source:'known character height'};
+ if(/\bkira\b|\biolanthe\b|\bember\b/i.test(name))return {height:60,source:'known character height'};
+ if(/\bdeclan\b.*\bblackwell\b|\bruinrunner\b/i.test(name))return {height:75,source:'known character height'};
+ if(/\bkameron\b/i.test(name))return {height:51,source:'known character height'};
+ return {height:70,source:'default estimate'};
+}
+function scalePercent(side){
+ const raw=Number($('scale'+(side===0?'R':'B')).value);return Number.isFinite(raw)&&raw>0?Math.max(.5,Math.min(2,raw/100)):1;
+}
+function visualScale(p){
+ const d=visualDimensions(p.d),factor=scalePercent(p.side),h=d.height*factor;
+ // One six-foot standing humanoid ~= 73 canvas units. Re-use existing skeleton proportions.
+ const base=56*1.3/72;
+ if(!p.d.beast||p.d.body==='humanoid')return {unit:h/72,stretch:1,height:h*base};
+ const rig=p.d.body==='spider'?{height:1.30,length:3.8,scale:.85}:p.d.body==='wyvern'?{height:1.30,length:6.2,scale:.72}:{height:1.20,length:4.15,scale:1};
+ const U=h*base/rig.height,unit=U/(22*1.3*rig.scale);
+ const stretch=d.length?Math.max(.55,Math.min(1.7,d.length*factor*base/(U*rig.length))):1;
+ return {unit,stretch,height:h*base};
+}
+function visualHeight(p){const v=visualScale(p);return v.height*(p.d.body==='wyvern'?1.9:p.d.body==='spider'?1.1:1.1);}
+function syncScale(side){
+ const input=$('scale'+side),d=byId($('sel'+side).value);
+ if(input.dataset.fighter!==String(d&&d.id)){input.dataset.fighter=String(d&&d.id);input.value='100';}
+ if(!d){$('scaleInfo'+side).textContent='';return;}
+ const v=visualDimensions(d),factor=scalePercent(side==='R'?0:1),h=Math.round(v.height*factor),ft=Math.floor(h/12),inch=h%12;
+ $('scaleInfo'+side).textContent=ft+' ft '+inch+' in '+(d.body==='quad'||d.body==='wyvern'?'at shoulder':d.body==='spider'?'standing height':'tall')+(v.length?' · '+Math.round(v.length*factor/12*10)/10+' ft length':'')+' · '+v.source;
+}
 function size(){
   const w=cv.clientWidth||800;dpr=Math.min(2,window.devicePixelRatio||1);
   cv.width=Math.round(w*dpr);cv.height=Math.round(w*.625*dpr);k=w/800;
@@ -1342,7 +1391,7 @@ function cueLabel(text,x,y,color,alpha=1,size=12){
 }
 function drawCombatCue(p){
   if(!cuesOn()||p.fled)return;
-  const H=56*p.sz*1.3,c=cueCache.get(p)||{},x=p.x,y=p.y;
+  const H=visualHeight(p),c=cueCache.get(p)||{},x=p.x,y=p.y;
   const hit=cueEnvelope(c.hit,c.hit&&c.hit.crit?.5:.28),crit=cueEnvelope(c.critical,.95),drop=cueEnvelope(c.drop,.95),pick=cueEnvelope(c.pickup,.8),inj=cueEnvelope(c.injury,1.25);
   ctx.save();
   if(!p.down&&p.state==='wind'){
@@ -1395,11 +1444,11 @@ function elemCol(n,src){
   if(/shadow|dark|necro|death|void|soul|bone/.test(n))return '#a36bff';
   return src&&src.wk==='flame'?'#58d68d':'#c48bff';
 }
-function callout(p,text,c){const n=parts.filter(q=>q.text&&q.who===p&&q.life>.5).length;parts.push({text,who:p,x:p.x,y:p.y-56*p.sz*1.3*1.15-6-n*15,life:1.3,c});}
-function handPos(p){const H=56*p.sz*1.3;return [p.x+p.f*H*.36,p.y-H*.62];}
+function callout(p,text,c){const n=parts.filter(q=>q.text&&q.who===p&&q.life>.5).length;parts.push({text,who:p,x:p.x,y:p.y-visualHeight(p)-6-n*15,life:1.3,c});}
+function handPos(p){const H=visualHeight(p);return [p.x+p.f*H*.36,p.y-H*.62];}
 function addFx(kind,p,dmg,src,extra){
   noteCue(kind,p,dmg,src,extra);
-  const hy=p.y-56*p.sz*.65;
+  const hy=p.y-visualHeight(p)*.52;
   if(kind==='condition'){callout(p,extra.text,'#ffc775');return;}
   if(kind==='hit'||kind==='blast'){
     const n=Math.min(26,4+Math.round(dmg/4));
@@ -1717,7 +1766,7 @@ function originalFighter(p){
   if(p.fled)return;
   if(p.d.beast&&p.d.body!=='humanoid')return drawBeast(p,T);
   const depth=.8+(p.y-(AR.cy-AR.ry))/(2*AR.ry)*.35;
-  const s=p.sz*depth*1.3,H=56*s;
+  const s=visualScale(p).unit*depth*1.3,H=56*s;
   const L={th:.25*H,sh:.25*H,sp:.28*H,ua:.17*H,fa:.16*H,hr:.085*H,nk:.05*H,ft:.07*H};
   const col=T-p.hurtAt<.12?'#ffffff':COL[p.side];
   const lw=Math.max(2,3*s)*(p.d.id==='b-golem'?1.7:1);
@@ -1867,7 +1916,7 @@ function articulatedFighter(p){
   if(p.fled)return;
   if(p.d.beast&&p.d.body!=='humanoid')return drawBeast(p,T);
   const depth=.8+(p.y-(AR.cy-AR.ry))/(2*AR.ry)*.35;
-  const s=p.sz*depth*1.3,H=56*s;
+  const s=visualScale(p).unit*depth*1.3,H=56*s;
   const L={th:.25*H,sh:.25*H,sp:.28*H,ua:.17*H,fa:.16*H,hr:.085*H,nk:.05*H,ft:.07*H};
   const shaped=$('anatomical').checked&&(!p.d.beast||detailedWorld()),m=shaped?bodyModel(p,H):null;
   const col=T-p.hurtAt<.12?'#ffffff':COL[p.side];
@@ -1998,10 +2047,10 @@ function creatureBody(U,hipX,legY,shX,shY,c,p){
 
 function drawBeast(p,T){
   const detailed=detailedWorld(),look=creatureLook(p);
-  const b=p.d.body,depth=.8+(p.y-(AR.cy-AR.ry))/(2*AR.ry)*.35,s=p.sz*depth*1.3*(b==='wyvern'?.72:b==='spider'?.85:1),U=22*s;
+  const b=p.d.body,depth=.8+(p.y-(AR.cy-AR.ry))/(2*AR.ry)*.35,s=visualScale(p).unit*depth*1.3*(b==='wyvern'?.72:b==='spider'?.85:1),U=22*s;
   const col=T-p.hurtAt<.12?'#ffffff':COL[p.side],dark='rgba(0,0,0,.35)';
   ctx.fillStyle='rgba(0,0,0,.28)';ctx.beginPath();ctx.ellipse(p.x,p.y,U*1.4,U*.35,0,0,7);ctx.fill();
-  ctx.save();ctx.translate(p.x,p.y);ctx.scale(p.f,1);ctx.lineCap='round';ctx.lineJoin='round';
+  ctx.save();ctx.translate(p.x,p.y);ctx.scale(p.f*visualScale(p).stretch,1);ctx.lineCap='round';ctx.lineJoin='round';
   if(p.hidT>.8&&!p.down)ctx.globalAlpha=.5;
   let lx=0,ly=0,atk=0,jaw=0;
   if(p.state==='wind'){const pr=1-p.t/Math.max(.01,p.wdur);if(p.swing==='pounce'){ly=-Math.sin(Math.PI*pr)*U*1.3;lx=U*.3*pr;atk=pr;}else if(pr<.7){lx=-U*.3*ease(pr/.7);ly=U*.12*ease(pr/.7);jaw=pr/.7*.5;}else{lx=-U*.3+U*.9*ease((pr-.7)/.3);atk=1;jaw=1;}}
@@ -2172,6 +2221,7 @@ function updateMatchupStatus(){
   $('matchupStatus').textContent=a&&b?a.name+' ('+(a.beast?'beast':'fighter')+') vs '+b.name+' ('+(b.beast?'beast':'fighter')+') — ready':'Choose one combatant in each corner.';
 }
 for(const side of ['R','B']){
+  $('scale'+side).addEventListener('change',()=>{const e=$('scale'+side);e.value=String(Math.round(scalePercent(side==='R'?0:1)*100));syncScale(side);render();});
   $('kind'+side).addEventListener('change',()=>{fillCorner(side);syncCorner(side);changed();});
   $('sel'+side).addEventListener('change',()=>{syncCorner(side);changed();});
 }$('clsR').addEventListener('change',changed);$('clsB').addEventListener('change',changed);$('cntB').addEventListener('change',changed);$('barrier').addEventListener('change',changed);$('mtype').addEventListener('change',()=>{syncWeapons('R');syncWeapons('B');changed();});
@@ -2257,7 +2307,7 @@ $('eDel').addEventListener('click',()=>{
   fillSelects();defCls();changed();$('eMsg').textContent=`${f.name} deleted.`;
 });
 
-size();setHud();tape();render();updateMatchupStatus();$('rule').textContent=RULES.filed;
+defCls();size();setHud();tape();render();updateMatchupStatus();$('rule').textContent=RULES.filed;
 }
 </script>
 </body>
