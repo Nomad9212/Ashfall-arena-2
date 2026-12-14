@@ -1682,17 +1682,20 @@ function loop(now,token){
   }
   render();setHud();
   if(match.over&&!paused){
+    recordBoutResult();
     match.post=(match.post||0)+real;
     if(!$('banner').classList.contains('on')&&(!showmanship(match)||match.post>=1.10))showBanner();
     if(match.post>2.5&&!parts.length){running=false;render();return;}
   }
   requestAnimationFrame(t=>loop(t,token));
 }
-function showBanner(){
-  $('banner').classList.add('on');
+function recordBoutResult(){
   if($('learnOn').checked&&!match.learned){match.learned=true;const ups=learn(match);saveCar();
     for(const f of match.f){const c=f.car;if(!c)continue;addLog(`${f.d.name}: ${c.w}–${c.l}${c.d?'–'+c.d:''} in the sim · ${LVLS[lvlOf(c)][1]} · ${learnedText(c)}.`,f.side);}
     ups.forEach(u=>addLog(u.text,u.side,true));tape();}
+}
+function showBanner(){
+  recordBoutResult();$('banner').classList.add('on');
   const mm=Math.floor(match.time/60),ss=String(Math.floor(match.time%60)).padStart(2,'0');
   if(match.draw){$('banT').textContent='Draw';$('banS').textContent=match.ot?'Still standing after overtime.':'Both still standing at the horn.';}
   else{const w=match.winner;if(match.n>1&&w.side===1){const left=match.f.filter(f=>f.side===1&&!f.down).length;$('banT').textContent=`The ${w.d.plural||w.d.name} win`;$('banS').textContent=`${mm}:${ss} · ${left} of ${match.n} still standing`;}else{const kills=match.f.filter(f=>f.side!==w.side&&f.down&&!f.fled).length,fled=match.f.filter(f=>f.fled).length;$('banT').textContent=`${w.d.name} wins`;$('banS').textContent=match.n>1?`${mm}:${ss} · ${kills} down${fled?`, ${fled} fled`:''} · ${f2(w.hp)} HP left`:`${mm}:${ss} · ${w.hits} hits landed · ${f2(w.hp)} HP left`;}}
