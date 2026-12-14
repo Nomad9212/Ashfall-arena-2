@@ -29,7 +29,7 @@ header p{margin:4px 0 0;color:var(--dim);font-size:15px}
 </style>
 <header class="wrap">
   <h1>The Crucible · fight simulator</h1>
-  <small style="color:var(--gold)">CURRENT BUILD · Model Scale 01</small>
+  <small style="color:var(--gold)">CURRENT BUILD · Matchup Preview Fix 01</small>
   <p>Ashmere · Year 755. Put two fighters in, ring the bell, and let their stats fight it out.</p>
 </header>
 
@@ -1222,12 +1222,13 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 
 function fillCorner(side,preferred){
   const sel=$('sel'+side),kind=$('kind'+side).value,prior=preferred||sel.value||(side==='R'?'brick':'slate');
-  const roster=all().filter(f=>kind==='all'||(kind==='beast'?!!f.beast:!f.beast));
+  const roster=all().filter(f=>kind!=='fighter'&&kind!=='beast'||(kind==='beast'?!!f.beast:!f.beast));
   const srcs=[...new Set(roster.map(f=>f.src))];
   sel.innerHTML=srcs.map(g=>`<optgroup label="${esc(g)}">`+roster.filter(f=>f.src===g).map(f=>`<option value="${esc(f.id)}">${esc(f.full||f.name)}${f.custom?' ★':''}</option>`).join('')+'</optgroup>').join('');
   const fallback=side==='R'?'brick':'slate';
   sel.value=roster.some(f=>f.id===prior)?prior:roster.some(f=>f.id===fallback)?fallback:roster[0]?.id||'';
   sel.disabled=roster.length===0;
+  if(sel.value===''&&roster.length)sel.selectedIndex=0;
 }
 function fillSelects(){fillCorner('R');fillCorner('B');}
 function selectCorner(side,id){const f=byId(id);if(!f)return false;const k=$('kind'+side);if(k.value!=='all'&&k.value!==(f.beast?'beast':'fighter'))k.value=f.beast?'beast':'fighter';fillCorner(side,id);return true;}
@@ -1354,7 +1355,7 @@ function drawArena(g){
 const ro=new ResizeObserver(()=>{size();if(!running)render();});ro.observe(cv);
 
 /* ---------- state ---------- */
-let match=null,running=false,paused=false,speed=1,last=0,parts=[],stains=[],logN=0;
+let match=null,previewMatch=null,running=false,paused=false,speed=1,last=0,parts=[],stains=[],logN=0;
 const logEl=$('log');
 // Independent presentation clock and event cache: no RNG, stats, action timings or movement changes.
 let cueClock=0,cueCache=new WeakMap(),cueDrops=new WeakMap();
@@ -1487,6 +1488,9 @@ function addFx(kind,p,dmg,src,extra){
 }
 
 function start(){
+  try{startBout();}catch(e){running=false;match=null;previewMatch=null;$('go').textContent='Ring the bell';$('matchupStatus').textContent='Match could not start: '+(e&&e.message||String(e));console.error(e);}
+}
+function startBout(){
   const a=byId($('selR').value),b=byId($('selB').value);
   if(!a||!b){$('matchupStatus').textContent='Choose one combatant in each corner first.';return;}
   logEl.innerHTML='';logN=0;parts=[];stains=[];cueClock=0;cueCache=new WeakMap();cueDrops=new WeakMap();
@@ -1568,6 +1572,10 @@ function drawOb(o,fs){
   }
 }
 function render(){
+  const preview=!match&&previewMatch;if(preview)match=preview;
+  try{renderArena();}catch(e){running=false;$('matchupStatus').textContent='Arena rendering stopped: '+(e&&e.message||String(e));console.error(e);}finally{if(preview)match=null;}
+}
+function renderArena(){
   ctx.setTransform(1,0,0,1,0,0);
   if(bg)ctx.drawImage(bg,0,0);
   ctx.setTransform(k*dpr,0,0,k*dpr,0,0);
@@ -1583,6 +1591,7 @@ function render(){
    ctx.fillStyle=ot?'#ff6a3d':left<30?'#f0b43c':'#f3e7d8';ctx.fillText(txt,400,(map&&map.kind==='field'?8:86)+21);}
   for(const it of items){if(it.p)fighter(it.p);else drawOb(it.o,match.f);}
   for(const p of match.f)drawCombatCue(p);
+  if(match.preview){cueLabel('LINEUP PREVIEW — RING THE BELL',400,122,'#f0d3a2',1,14);for(const p of match.f)cueLabel(p.nm,p.x,p.y+20,COL[p.side],1,13);}
   for(const p of parts){
     ctx.globalAlpha=Math.max(0,Math.min(1,p.life*2.5));
     if(p.toss){const x=p.x+(p.tx-p.x)*p.t,y=p.y+(p.ty-p.y)*p.t-Math.sin(Math.PI*p.t)*20;ctx.save();ctx.translate(x,y);ctx.rotate(p.t*14*p.f);drawWeapon(p.wk,-6,0,0,1);ctx.restore();continue;}
@@ -2214,7 +2223,17 @@ $('physical').addEventListener('change',changed);
 $('pause').addEventListener('click',()=>{if(!running)return;paused=!paused;$('pause').textContent=paused?'Resume':'Pause';});
 $('speed').addEventListener('click',e=>{const bt=e.target.closest('button');if(!bt)return;speed=+bt.dataset.v;for(const x of $('speed').children)x.setAttribute('aria-pressed',x===bt);});
 const RULES={filed:'Everyone carries the weapons and armour on their file.',nomagic:'As equipped, no guns or magic: weapons and armour as filed, but firearms stay in the locker and no spell, mana skill or magic special can be used. Bows and thrown weapons are allowed.',condemned:'Condemned Slot: everyone fights in prison issue with an arena-approved knife — no armour, no runes. Raw magic still works.',bare:'Bare hands: no weapons on either side. Armour stays as filed.'};
-function changed(){updateMatchupStatus();$('rule').textContent=RULES[$('mtype').value];running=false;match=null;parts=[];stains=[];$('banner').classList.remove('on');$('go').textContent='Ring the bell';setHud();tape();render();$('oddsOut').innerHTML='<p>Runs the same matchup 500 times in an instant and counts who walks out.</p>';}
+function refreshPreview(){
+  previewMatch=null;const a=byId($('selR').value),b=byId($('selB').value);if(!a||!b)return;
+  const o={...opts(),car:[null,null],count:1,map:CURMAP};
+  previewMatch=newMatch(a,b,o);previewMatch.preview=true;
+}
+function changed(){
+  running=false;match=null;previewMatch=null;parts=[];stains=[];$('banner').classList.remove('on');$('go').textContent='Ring the bell';
+  updateMatchupStatus();$('rule').textContent=RULES[$('mtype').value];
+  try{setHud();tape();refreshPreview();render();}catch(e){$('matchupStatus').textContent='Lineup error: '+(e&&e.message||String(e));console.error(e);}
+  $('oddsOut').innerHTML='<p>Runs the same matchup 500 times in an instant and counts who walks out.</p>';
+}
 function updateMatchupStatus(){
   const a=byId($('selR').value),b=byId($('selB').value);
   $('go').disabled=!a||!b;
@@ -2307,7 +2326,7 @@ $('eDel').addEventListener('click',()=>{
   fillSelects();defCls();changed();$('eMsg').textContent=`${f.name} deleted.`;
 });
 
-defCls();size();setHud();tape();render();updateMatchupStatus();$('rule').textContent=RULES.filed;
+defCls();size();changed();
 }
 </script>
 </body>
