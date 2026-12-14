@@ -19,6 +19,24 @@ select,input{min-height:44px;padding:0 10px;font-size:16px}
 .wrap{max-width:1240px;margin:0 auto;padding:0 16px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
+<style>
+:root{--bg:#111418;--panel:#1c2124;--line:#454a49;--ink:#e8e3d7;--dim:#b2b5ad;--gold:#e6a950;--red:#d64e49;--blue:#5896c6}
+body{background:radial-gradient(ellipse at 50% 0,#2b302e,#101316 72%);color:var(--ink)}
+button,select,input,textarea{background:linear-gradient(160deg,#383c3d,#1d2124);border-color:#515451;border-radius:4px}
+.stage{border:2px solid #66635a;border-radius:3px;box-shadow:0 0 0 3px #191d20,0 7px 28px #080a0b}
+.roster-tile,.select-corner{background:linear-gradient(145deg,#363b3c,#1b2022)}
+.hud .side{padding:8px;border:1px solid #605947;background:linear-gradient(165deg,#303435,#171b1e);box-shadow:inset 0 2px 0 #6d5b40;border-radius:3px}
+.bar{border:1px solid #777267;background:#111518;border-radius:2px;height:16px;box-shadow:inset 0 2px 4px #080a0c}
+.bar.thin{height:7px}
+.bar i{box-shadow:inset 0 2px 0 #ffffff35}
+.hud .r .hp i{background:linear-gradient(#fa7770,#9b2227)}.hud .b .hp i{background:linear-gradient(#89c9ed,#295b8d)}
+.st i{background:linear-gradient(#ffd27e,#b77b27)}.mn i{background:linear-gradient(#90e68e,#297744)}
+#go{background:linear-gradient(#a55b29,#66331f);border-color:#c68c43;color:#fff0d8}
+.ashfall-art-on .roster-tile{background-image:linear-gradient(#10171980,#101719b0),var(--ashfall-panel);background-size:100% 100%}
+.ashfall-art-on #go,.ashfall-art-on #confirmRoster{background-image:var(--ashfall-button);background-size:100% 100%;color:#fff2d4;text-shadow:0 1px 3px #000;border:1px solid #805d35}
+.ashfall-art-on .hud .side{background-image:linear-gradient(#10171955,#10171988),var(--ashfall-panel);background-size:100% 100%}
+#artImport{font-size:13px;max-width:100%;height:auto}
+</style>
 </head>
 <body>
 
@@ -29,7 +47,7 @@ header p{margin:4px 0 0;color:var(--dim);font-size:15px}
 </style>
 <header class="wrap">
   <h1>The Crucible · fight simulator</h1>
-  <small style="color:var(--gold)">CURRENT BUILD · Weapon Motion 03</small>
+  <small style="color:var(--gold)">CURRENT BUILD · Ashfall Art 01</small>
   <p>Ashmere · Year 755. Put two fighters in, ring the bell, and let their stats fight it out.</p>
 </header>
 
@@ -136,7 +154,7 @@ canvas{display:block;width:100%;height:auto;aspect-ratio:16/10}
 
   <div class="view-controls" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0">
     <div class="seg" role="group" aria-label="Viewing mode"><button id="viewArcade" type="button" aria-pressed="false">Classic arcade</button><button id="viewArena" type="button" aria-pressed="true">Arena view</button></div>
-    <small id="viewStatus" style="color:var(--dim)">Full arena camera</small><label class="tog"><input type="checkbox" id="assetTextures" checked> Environment textures</label><small id="assetStatus" role="status" style="color:var(--dim)">Loading environment assets…</small><label class="tog"><input type="checkbox" id="arcadeDetail" checked> Arcade character detail</label><label class="tog"><input type="checkbox" id="arcadeShow" checked> Arcade presentation</label><label class="tog"><input type="checkbox" id="arcadeImpact" checked> Impact effects</label>
+    <small id="viewStatus" style="color:var(--dim)">Full arena camera</small><label class="tog"><input type="checkbox" id="assetTextures" checked> Environment textures</label><small id="assetStatus" role="status" style="color:var(--dim)">Loading environment assets…</small><label class="tog"><input type="checkbox" id="ashfallArt" checked> Ashfall art pack</label><button id="artImportButton" type="button">Import art pack</button><input id="artImport" type="file" accept=".json,application/json" hidden><small id="artStatus" role="status" style="color:var(--dim)">Checking for painted assets…</small><label class="tog"><input type="checkbox" id="arcadeDetail" checked> Arcade character detail</label><label class="tog"><input type="checkbox" id="arcadeShow" checked> Arcade presentation</label><label class="tog"><input type="checkbox" id="arcadeImpact" checked> Impact effects</label>
   </div>
   <div class="stage">
     <canvas id="cv" width="800" height="500" aria-label="Arena view of the fight"></canvas>
@@ -150,7 +168,7 @@ canvas{display:block;width:100%;height:auto;aspect-ratio:16/10}
       <button data-v="0.5" aria-pressed="false">½×</button><button data-v="1" aria-pressed="true">1×</button><button data-v="2" aria-pressed="false">2×</button><button data-v="4" aria-pressed="false">4×</button>
     </div>
     <label class="tog"><input type="checkbox" id="barrier" checked> Inside the Barrier</label>
-    <select id="ground" aria-label="Ground"><option value="arena">Ground: arena, open sand</option><option value="ruin">Ground: arena, the Ruin</option><option value="field">Ground: field, forest</option></select>
+    <select id="ground" aria-label="Ground"><option value="arena">Ground: The Crucible</option><option value="ruin">Ground: The Ruin</option><option value="field">Ground: Forest field</option></select>
     <label class="tog"><input type="checkbox" id="learnOn" checked> Fighters learn</label>
     <label class="tog"><input type="checkbox" id="articulate" checked> Enhanced animation</label>
     <label class="tog"><input type="checkbox" id="physicalMotion" checked> Advanced physical animation</label>
@@ -1648,8 +1666,131 @@ function size(){
   bg=document.createElement('canvas');bg.width=cv.width;bg.height=cv.height;
   const g=bg.getContext('2d');g.setTransform(k*dpr,0,0,k*dpr,0,0);drawBg(g);
 }
+/* Ashfall Art 01: optional painted assets and functional, non-baked UI.
+   Full sheets are retained; drawing regions refer to normalized atlas coordinates.
+   Import is local-only and auto-loads an installed root ashfall-art-pack.json. */
+const ART_KEYS=['arena','ruin','field','industrial','ruins','hud'];
+const ART_RECTS={
+ industrial:{pylon:[29,0,225,283],reactor:[285,0,480,283],tower:[515,0,724,284],brazier:[759,0,961,284],torch:[1024,0,1179,284],canister:[1195,15,1394,285],hazard:[5,300,373,488],barrier:[392,291,735,488],gate:[766,301,1145,488],hedgehog:[1168,301,1408,488],chain:[13,500,391,663],chainLong:[440,500,885,666],banner:[917,500,1408,666],crate:[7,663,266,833],crateSmall:[279,694,467,834],case:[477,714,678,832],stack:[687,666,869,834],drum:[884,690,986,832],drums:[1001,684,1164,835],drumRack:[1195,665,1408,836],lamp:[23,836,132,1056],flood:[189,834,393,1056],spot:[445,834,548,1056],lantern:[586,914,717,1050],groundLamp:[738,929,877,1044],cables:[908,847,1408,1056]},
+ ruins:{slab:[0,0,360,183],slab2:[361,38,689,181],slab3:[687,40,875,179],rubble:[876,0,1202,174],rubbleSmall:[1205,42,1408,174],girder:[0,183,337,323],truss:[343,212,651,332],beam:[647,169,938,337],beamSmall:[942,210,1143,335],rebar:[1159,210,1408,337],pillar:[0,315,214,557],pillar2:[237,346,414,558],pillar3:[436,387,613,557],tree:[621,338,876,556],stump:[894,417,1102,556],tree2:[1106,356,1408,556],rock:[0,556,267,713],rock2:[276,570,451,706],boulders:[449,583,675,707],spire:[668,554,802,711],ash:[811,591,1179,711],ash2:[1178,631,1408,711],arch:[0,714,355,891],wall:[370,728,652,894],wall2:[657,710,910,894],arcade:[918,738,1245,891],wall3:[1249,710,1408,891],scrapX:[0,899,279,1056],scrap:[285,898,615,1056],bunker:[615,899,854,1056],concrete:[875,922,1143,1056],junk:[1154,904,1408,1056]},
+ hud:{hp:[8,9,666,165],st:[15,164,641,293],mana:[15,294,641,433],panel:[680,4,1316,431],roster:[1337,9,1648,431],button:[11,456,324,538],active:[10,541,324,623],green:[12,628,324,706],neutral:[14,713,324,782],slot:[346,464,445,568],slotGreen:[449,460,554,568],vs:[564,438,1319,621],tooltip:[1337,449,1648,624],banner:[563,635,904,820],title:[916,633,1301,723],titleGreen:[916,729,1303,820],bottom:[0,824,1648,928]}
+};
+const ART_DIMS={industrial:[1408,1056],ruins:[1408,1056],hud:[1648,928]};
+let paintedArt=null,artSerial=0;
+function artOn(){return !!$('ashfallArt')?.checked;}
+function artImage(k){return artOn()&&paintedArt?.[k]||null;}
+function atlasRect(sheet,key,img){const r=ART_RECTS[sheet]?.[key],d=ART_DIMS[sheet];if(!r||!d||!img)return null;return [r[0]*img.naturalWidth/d[0],r[1]*img.naturalHeight/d[1],(r[2]-r[0])*img.naturalWidth/d[0],(r[3]-r[1])*img.naturalHeight/d[1]];}
+function drawArtSprite(g,sheet,key,x,y,w,h){
+ const img=artImage(sheet),r=atlasRect(sheet,key,img);if(!r||w<=0||h<=0)return false;
+ g.drawImage(img,...r,x,y,w,h);return true;
+}
+function artCropUrl(sheet,key){
+ const img=artImage(sheet),r=atlasRect(sheet,key,img);if(!r)return '';
+ const c=document.createElement('canvas');c.width=Math.max(1,Math.round(r[2]));c.height=Math.max(1,Math.round(r[3]));
+ c.getContext('2d').drawImage(img,...r,0,0,c.width,c.height);
+ return 'url("'+c.toDataURL('image/png')+'")';
+}
+function refreshPaintedArt(){
+ document.body.classList.toggle('ashfall-art-on',artOn()&&!!paintedArt);
+ if(artOn()&&paintedArt){document.body.style.setProperty('--ashfall-panel',artCropUrl('hud','panel'));document.body.style.setProperty('--ashfall-button',artCropUrl('hud','button'));}
+ $('artStatus').textContent=!artOn()?'Original presentation':paintedArt?'Ashfall painted art · 6 assets loaded':'Ashfall industrial fallback · import painted pack';
+ size();render();
+}
+function openArtDb(){return new Promise((resolve,reject)=>{if(!window.indexedDB){reject(Error('Local storage unavailable'));return;}const req=indexedDB.open('ashfall-arena-art',1);req.onupgradeneeded=()=>req.result.createObjectStore('packs');req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});}
+async function cacheArt(pack){const db=await openArtDb();try{await new Promise((resolve,reject)=>{const tx=db.transaction('packs','readwrite');tx.objectStore('packs').put(pack,'current');tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);});}finally{db.close();}}
+async function readCachedArt(){const db=await openArtDb();try{return await new Promise((resolve,reject)=>{const r=db.transaction('packs','readonly').objectStore('packs').get('current');r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});}finally{db.close();}}
+function validateArt(pack){if(!pack||pack.schema!=='ashfall-arena-art-v1'||!pack.images)throw Error('Not an Ashfall art pack');for(const k of ART_KEYS){const src=pack.images[k];if(typeof src!=='string'||src.length>9000000||!/^data:image\/(webp|png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(src))throw Error('Missing or invalid image: '+k);}}
+async function applyPaintedArt(pack,serial){validateArt(pack);const entries=await Promise.all(ART_KEYS.map(k=>new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>img.naturalWidth>0?resolve([k,img]):reject(Error('Invalid image '+k));img.onerror=()=>reject(Error('Could not decode '+k));img.src=pack.images[k];})));if(serial!==artSerial)return false;paintedArt=Object.fromEntries(entries);refreshPaintedArt();return true;}
+async function loadPaintedArt(){
+ const serial=++artSerial;
+ try{const response=await fetch('ashfall-art-pack.json',{cache:'no-cache'});if(response.ok){const pack=await response.json();if(await applyPaintedArt(pack,serial))return;}}catch(e){}
+ try{const pack=await readCachedArt();if(pack&&await applyPaintedArt(pack,serial))return;}catch(e){}
+ if(serial===artSerial)refreshPaintedArt();
+}
+$('ashfallArt').addEventListener('change',refreshPaintedArt);
+$('artImportButton').addEventListener('click',()=>$('artImport').click());
+$('artImport').addEventListener('change',async e=>{
+ const file=e.target.files?.[0];if(!file)return;const serial=++artSerial;
+ $('artStatus').textContent='Loading painted art…';
+ try{if(file.size>30000000)throw Error('Art pack exceeds 30 MB');const pack=JSON.parse(await file.text());if(!await applyPaintedArt(pack,serial))return;try{await cacheArt(pack);}catch(e){$('artStatus').textContent='Ashfall art loaded · local storage unavailable';}}catch(e){if(serial===artSerial)$('artStatus').textContent='Import failed: '+e.message;}finally{e.target.value='';}
+});
+function industrialStage(g,kind,wide){
+ const forest=kind==='field',ruin=kind==='ruin',img=artImage(kind);
+ if(img){
+  g.drawImage(img,0,0,800,500);
+  if(wide){
+   const sy=img.naturalHeight*.645,sh=img.naturalHeight*.21;
+   if(forest){g.drawImage(img,img.naturalWidth*.08,sy,img.naturalWidth*.84,sh,0,FLD.y0-12,800,500-FLD.y0+12);}
+   else{g.save();g.beginPath();g.ellipse(AR.cx,AR.cy,AR.rx+9,AR.ry+9,0,0,Math.PI*2);g.fillStyle='#272a28';g.fill();g.beginPath();g.ellipse(AR.cx,AR.cy,AR.rx,AR.ry,0,0,Math.PI*2);g.clip();g.drawImage(img,img.naturalWidth*.10,sy,img.naturalWidth*.80,sh,AR.cx-AR.rx,AR.cy-AR.ry,AR.rx*2,AR.ry*2);g.restore();g.strokeStyle='#756d59';g.lineWidth=2;g.beginPath();g.ellipse(AR.cx,AR.cy,AR.rx+3,AR.ry+3,0,0,Math.PI*2);g.stroke();}
+  }
+ }else{
+  // Industrial fallback instead of the old classical arch-and-sand stage.
+  const sky=g.createLinearGradient(0,0,0,500);sky.addColorStop(0,forest?'#283538':'#181f25');sky.addColorStop(.55,forest?'#515b51':'#51524f');sky.addColorStop(1,'#222627');g.fillStyle=sky;g.fillRect(0,0,800,500);
+  const rand=i=>((Math.sin(i*78.233+12.3)*43758.5453)%1+1)%1;
+  if(forest){for(let row=0;row<3;row++)for(let i=0;i<26;i++){const x=i*33+rand(i+row*41)*20,h=65+rand(i+row*43)*145,y=(wide?175:342)-row*36;g.fillStyle=['#293c35','#34433d','#414d46'][row];g.beginPath();g.moveTo(x,y-h);g.lineTo(x-h*.23,y);g.lineTo(x+h*.23,y);g.fill();}}
+  else{
+   for(let i=0;i<14;i++){const x=i*62-25,h=35+rand(i+9)*110;g.fillStyle='#30383a';g.fillRect(x,135-h,45,h);g.fillStyle='#758c74';g.fillRect(x+19,135-h+8,2,Math.max(6,h*.35));}
+   const bottom=wide?170:350;g.fillStyle='#303436';g.fillRect(0,110,800,bottom-110);
+   for(let i=0;i<9;i++){const x=i*100;g.fillStyle='#1a1d20';g.fillRect(x+7,115,19,bottom-115);g.fillStyle='#535653';g.fillRect(x+7,115,4,bottom-115);g.strokeStyle='#494f50';g.lineWidth=5;g.beginPath();g.moveTo(x+25,123);g.lineTo(x+95,bottom-10);g.moveTo(x+95,123);g.lineTo(x+25,bottom-10);g.stroke();g.fillStyle=ruin&&i%3===0?'#464643':'#26292a';g.fillRect(x+30,137,60,Math.max(12,bottom-152));if(i%2===0){g.fillStyle='#d89343';g.fillRect(x+43,bottom-30,25,3);}}
+   for(const y of [115,140]){g.fillStyle='#161d20';g.fillRect(0,y,800,6);g.fillStyle='#7a7059';g.fillRect(0,y,800,1);}
+   if(!ruin){g.strokeStyle='#78c68b88';g.lineWidth=2;g.beginPath();g.moveTo(0,70);for(let i=1;i<=20;i++)g.lineTo(i*40,28+Math.abs(i-10)*3+rand(i)*15);g.stroke();}
+  }
+  const floor=g.createLinearGradient(0,wide?160:350,0,500);floor.addColorStop(0,forest?'#53574c':'#6b6458');floor.addColorStop(1,forest?'#353c32':'#383b3c');
+  if(wide&&!forest){g.fillStyle='#171d20';g.beginPath();g.ellipse(AR.cx,AR.cy,AR.rx+12,AR.ry+12,0,Math.PI*2);g.fill();g.save();g.beginPath();g.ellipse(AR.cx,AR.cy,AR.rx,AR.ry,0,Math.PI*2);g.clip();}
+  g.fillStyle=floor;const top=wide?160:350;g.fillRect(0,top,800,500-top);if(!forest)textureTile(g,'stoneFloor',0,top,800,500-top,170,90,.33);
+  g.strokeStyle='#22292b77';g.lineWidth=1.2;for(let i=0;i<12;i++){const y=top+(500-top)*i/12;g.beginPath();g.moveTo(0,y);g.lineTo(800,y+rand(i)*4);g.stroke();}
+  if(wide&&!forest)g.restore();
+  for(const x of [24,776]){const y=wide?190:352;g.fillStyle='#202629';g.fillRect(x-8,y-86,16,86);g.fillStyle='#5e665d';g.fillRect(x-14,y-10,28,10);g.fillStyle='#e4a54b';g.fillRect(x-10,y-84,20,12);g.strokeStyle='#75cc83';g.beginPath();g.moveTo(x,y-64);g.lineTo(x+4,y-56);g.lineTo(x-4,y-48);g.lineTo(x,y-40);g.stroke();}
+ }
+ if(paintedArt&&artOn()){
+  // Decorative sprites are outside the fighting boundary. Dynamic obstacles
+  // are separate and drawn at their actual collision positions.
+  if(wide){
+   const y=forest?151:164;
+   for(const [key,x,w,h] of [['pylon',45,37,56],['chain',115,110,42],['canister',710,38,56],['flood',739,48,65],['crate',15,46,30],['banner',575,118,42]])drawArtSprite(g,'industrial',key,x,y-h,w,h);
+   if(ruin)for(const [key,x,w,h] of [['rubble',35,68,33],['girder',690,68,25]])drawArtSprite(g,'ruins',key,x,490-h,w,h);
+  }else{
+   for(const [key,x,w,h] of [['pylon',16,38,65],['chain',77,110,40],['brazier',205,46,55],['reactor',371,58,67],['brazier',550,46,55],['canister',724,45,65]])drawArtSprite(g,'industrial',key,x,345-h,w,h);
+   if(ruin)drawArtSprite(g,'ruins','rubble',3,450,70,42);
+  }
+ }
+}
+function paintedObstacle(o,fs){
+ if(!artImage('ruins'))return false;
+ const seed=Math.floor(Math.abs(o.seed||o.x||0)*100),pick=a=>a[seed%a.length];
+ let key,w,h;
+ if(o.type==='pillar'){key=o.broken?pick(['pillar2','pillar3']):'pillar';w=o.r*2.4;h=o.broken?28+(o.h||0)*18:62+(o.h||0)*14;}
+ else if(o.type==='rock'){key=pick(['rock2','boulders','rubbleSmall']);w=o.r*2.35;h=o.r*1.50;}
+ else if(o.type==='tree'){key=pick(['tree','tree2']);w=Math.max(o.r*2.5,(o.cr||o.r)*1.4);h=88;}
+ else return false;
+ ctx.save();try{if(o.type==='tree'&&fs.some(p=>p.y<o.y&&p.y>o.y-90&&Math.abs(p.x-o.x)<o.cr+8))ctx.globalAlpha*=.48;
+ return drawArtSprite(ctx,'ruins',key,o.x-w/2,o.y-h,w,h);}finally{ctx.restore();}
+}
+function paintedHud(m){
+ if(!artImage('hud'))return false;
+ const a=m.f[0],b=m.f[1],frac=(x,y)=>Math.max(0,Math.min(1,x/Math.max(1,y)));
+ ctx.save();ctx.fillStyle='#11171ccc';ctx.fillRect(0,0,800,84);
+ for(const [p,x,flip] of [[a,8,false],[b,462,true]]){
+  const w=330,h=73;
+  ctx.save();ctx.translate(flip?x+w:x,8);ctx.scale(flip?-1:1,1);
+  drawArtSprite(ctx,'hud','hp',0,0,w,h);
+  // Painted bar is replaced by a live fill; no static health values.
+  const bx=w*.29,by=h*.53,bw=w*.62,bh=h*.15;
+  ctx.fillStyle='#17191b';ctx.fillRect(bx,by,bw,bh);
+  const q=frac(p.hp,p.max),gr=ctx.createLinearGradient(0,by,0,by+bh);gr.addColorStop(0,p.side===0?'#ff7770':'#90d4f1');gr.addColorStop(1,p.side===0?'#a12020':'#2b6699');ctx.fillStyle=gr;ctx.fillRect(bx,by,bw*q,bh);
+  ctx.fillStyle='#242827';ctx.fillRect(bx,by+bh+5,bw,3);ctx.fillRect(bx,by+bh+10,bw,3);ctx.fillStyle='#e8ae50';ctx.fillRect(bx,by+bh+5,bw*frac(p.st,p.stMax),3);ctx.fillStyle='#80d887';ctx.fillRect(bx,by+bh+10,bw*frac(p.mana,p.manaMax),3);
+  ctx.restore();ctx.font='800 19px "Barlow Condensed",Impact,sans-serif';ctx.textAlign=flip?'right':'left';ctx.fillStyle='#f7e8d0';ctx.fillText(p.nm.toUpperCase(),flip?776:24,18,270);
+ }
+ drawArtSprite(ctx,'hud','title',343,12,114,46);
+ const left=Math.max(0,(m.limit||240)-m.time);ctx.textAlign='center';ctx.fillStyle='#ffe6b2';ctx.font='800 24px "Barlow Condensed",Impact,sans-serif';ctx.fillText(Math.floor(left/60)+':'+String(Math.floor(left%60)).padStart(2,'0'),400,42);
+ ctx.font='700 12px "Barlow Condensed",sans-serif';ctx.fillText(m.ot?'OVERTIME':'THE CRUCIBLE',400,69);
+ drawArtSprite(ctx,'hud','bottom',0,477,800,23);
+ ctx.restore();return true;
+}
+
 function drawBg(g){
   const map=CURMAP||{kind:'arena',pat:[]};
+  if(artOn()){industrialStage(g,map.kind,true);for(const p of map.pat||[])drawPatch(g,p);return;}
   if(map.kind==='field'){drawField(g,map);return;}
   drawArena(g);arenaFloorTexture(g,map.kind);
   for(const p of map.pat)drawPatch(g,p);
@@ -1935,6 +2076,7 @@ function updParts(dt){
 
 /* ---------- drawing ---------- */
 function drawOb(o,fs){
+  if(paintedObstacle(o,fs))return;
   const detail=detailedWorld();
   if(o.type==='tree'){
     ctx.fillStyle='rgba(0,0,0,.25)';ctx.beginPath();ctx.ellipse(o.x+6,o.y+2,o.cr*.9,o.cr*.32,0,0,7);ctx.fill();
@@ -2003,6 +2145,7 @@ function drawParticle(p){
 /* AA-C16: side-on projection of the same match. No state/position changes.
    The terrain is an illustrative stage backdrop; match collision still uses the original map. */
 function classicBackdrop(g,kind){
+ if(artOn()){industrialStage(g,kind,false);return;}
  const forest=kind==='field',ruin=kind==='ruin',sky=g.createLinearGradient(0,0,0,420);
  sky.addColorStop(0,forest?'#101e21':'#11131b');sky.addColorStop(.6,forest?'#243b35':'#393136');sky.addColorStop(1,forest?'#53604a':'#594339');
  g.fillStyle=sky;g.fillRect(0,0,800,500);
@@ -2055,6 +2198,7 @@ function classicAt(cam,x,y,fn){
  try{ctx.translate(q[0],q[1]);ctx.scale(cam.zoom,cam.zoom);ctx.translate(-x,-y);fn();}finally{ctx.restore();}
 }
 function classicHud(m){
+ if(paintedHud(m)){if(m.preview)cueLabel('RING THE BELL',400,112,'#e6cda0',1,24);return;}
  const a=m.f[0],b=m.f[1],frac=p=>Math.max(0,Math.min(1,p.hp/Math.max(1,p.max)));
  ctx.save();
  ctx.fillStyle='rgba(12,10,15,.82)';ctx.fillRect(0,0,800,84);
@@ -3432,7 +3576,7 @@ $('rosterGrid').addEventListener('click',e=>{const tile=e.target.closest('[data-
 $('confirmRoster').addEventListener('click',enterSelectedArena);
 $('returnSelect').addEventListener('click',openCharacterSelect);
 $('manageRoster').addEventListener('click',()=>{const editor=$('rosterEditor');editor.hidden=!editor.hidden;$('manageRoster').setAttribute('aria-expanded',String(!editor.hidden));if(!editor.hidden&&typeof editor.scrollIntoView==='function')editor.scrollIntoView({block:'start'});});
-defCls();size();changed();loadArenaAssets();
+defCls();size();changed();loadArenaAssets();loadPaintedArt();
 }
 </script>
 </body>
