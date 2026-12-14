@@ -29,7 +29,7 @@ header p{margin:4px 0 0;color:var(--dim);font-size:15px}
 </style>
 <header class="wrap">
   <h1>The Crucible · fight simulator</h1>
-  <small style="color:var(--gold)">CURRENT BUILD · Combat Readability 01</small>
+  <small style="color:var(--gold)">CURRENT BUILD · Weapons & Recovery 01</small>
   <p>Ashmere · Year 755. Put two fighters in, ring the bell, and let their stats fight it out.</p>
 </header>
 
@@ -66,9 +66,9 @@ canvas{display:block;width:100%;height:auto;aspect-ratio:16/10}
 </style>
 <main class="wrap">
   <div class="corners">
-    <div class="corner r"><label for="selR">Red corner</label><select id="selR"></select><label for="clsR" style="margin-top:6px">Class</label><select id="clsR"></select></div>
+    <div class="corner r"><label for="selR">Red corner</label><select id="selR"></select><label for="clsR" style="margin-top:6px">Class</label><select id="clsR"></select><label for="weaponR" style="margin-top:6px">Primary weapon</label><select id="weaponR"></select><label for="backupR" style="margin-top:6px">Backup weapon</label><select id="backupR"></select></div>
     <div class="vs">VS</div>
-    <div class="corner b"><label for="selB">Blue corner</label><select id="selB"></select><label for="clsB" style="margin-top:6px">Class</label><select id="clsB"></select><label for="cntB" style="margin-top:6px">How many</label><input id="cntB" type="number" min="1" max="30" value="1" inputmode="numeric" style="width:100%"></div>
+    <div class="corner b"><label for="selB">Blue corner</label><select id="selB"></select><label for="clsB" style="margin-top:6px">Class</label><select id="clsB"></select><label for="weaponB" style="margin-top:6px">Primary weapon</label><select id="weaponB"></select><label for="backupB" style="margin-top:6px">Backup weapon</label><select id="backupB"></select><label for="cntB" style="margin-top:6px">How many</label><input id="cntB" type="number" min="1" max="30" value="1" inputmode="numeric" style="width:100%"></div>
   </div>
 
   <div class="hud">
@@ -93,6 +93,7 @@ canvas{display:block;width:100%;height:auto;aspect-ratio:16/10}
     <label class="tog"><input type="checkbox" id="articulate" checked> Enhanced animation</label>
     <label class="tog"><input type="checkbox" id="readability" checked> Combat cues</label>
     <label class="tog"><input type="checkbox" id="physical" checked> Physical damage &amp; disarm</label>
+    <label class="tog"><input type="checkbox" id="retrieve" checked> Seek dropped gear</label>
     <select id="mtype" aria-label="Match type"><option value="filed">Match: gear as filed</option><option value="nomagic">Match: as equipped, no guns or magic</option><option value="condemned">Match: Condemned Slot</option><option value="bare">Match: bare hands</option></select>
   </div>
   <p id="rule" style="color:var(--dim);font-size:14px;margin:-4px 0 12px"></p>
@@ -353,19 +354,23 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const pick=a=>a[Math.floor(Math.random()*a.length)];
 const AR={cx:400,cy:318,rx:350,ry:150};
 
-function loadout(def,type){
+// Match-local weapon overrides. These are existing fictional game equipment IDs.
+const SELECT_WEAPONS=['fists','knuckles','knife','short','shortsword','sword','blades','thrust','heavy','axe','greatsword','spear','polesword','chain'];
+function validWeapon(k){return SELECT_WEAPONS.includes(k);}
+function loadout(def,type,override){
   const arm=def.armour||0;
   if(def.beast)return {ws:[def.weapon],cfg:null,arm};
   if(type==='condemned')return {ws:['knife'],cfg:null,arm:0};
   if(type==='bare')return {ws:['fists'],cfg:null,arm};
+  if(override&&validWeapon(override.primary)){const ws=[override.primary];if(validWeapon(override.backup)&&override.backup!==override.primary)ws.push(override.backup);return {ws,cfg:null,arm};}
   const strip=k=>type==='nomagic'?(k==='flame'?'fists':k==='bladeside'?'blades':k):k;
   if(def.configs&&def.configs.length){const cfg=[...new Set(def.configs.map(strip))].filter(k=>W[k]);return {ws:[cfg[0]],cfg:cfg.length>1?cfg:null,arm};}
   const ws=[strip(W[def.weapon]?def.weapon:'fists')];
   if(def.off&&W[def.off])ws.push(def.off);
   return {ws,cfg:null,arm};
 }
-function gearText(def,type){
-  const lo=loadout(def,type);
+function gearText(def,type,override){
+  const lo=loadout(def,type,override);
   let w=lo.cfg?'Switches: '+lo.cfg.map(k=>W[k].n).join(' → '):lo.ws.map(k=>W[k].n).join(' + ');
   const rg=(def.ranged||[]).filter(r=>type==='filed'||(type==='nomagic'&&!r.gun&&!r.focus));
   if(rg.length)w+=' · ranged: '+rg.map(r=>r.n).join(', ');
@@ -555,7 +560,7 @@ function learnedText(c){
 }
 
 function mk(def,side,opt){
-  const s=def.stats,lo=loadout(def,opt.type);
+  const s=def.stats,lo=loadout(def,opt.type,opt.weapons&&opt.weapons[side]);
   const sz=def.beast?def.size:clamp(.85+(s[0]+s[2]-10)*.03,.85,1.6);
   let cls=opt.cls&&opt.cls[side]!==undefined?opt.cls[side]:def.cls;if(cls==='@built')cls=def.cls;
   const kit=kitFor(cls),T=opt.type;
@@ -620,10 +625,33 @@ function recoverHeld(f,m){
   if(!f.condition||f.down||f.state!=='idle'||f.stun>0)return;
   for(const item of m.dropped){
     if(item.picked||item.owner!==f||m.time<item.ready||Math.hypot(f.x-item.x,f.y-item.y)>22)continue;
-    item.picked=true;f.missingGear=f.missingGear.filter(k=>k!==item.wk);refreshGear(f);
+    item.picked=true;f.missingGear=f.missingGear.filter(k=>k!==item.wk);refreshGear(f);f.retrieving=null;
     m.log(f.nm+' recovers '+W[item.wk].n+'.',f.side,true);
     m.fx('condition',f,0,null,{text:'RECOVERED',event:'pickup',item});break;
   }
+}
+// A bounded object-collection goal for the existing arena game.
+function seekDropped(f,m,dt){
+  if(!m.physical||!m.retrieve||!f.condition||f.down||f.fleeing||f.stun>0||f.state!=='idle')return false;
+  if(!f.missingGear.length){f.retrieving=null;return false;}
+  if(m.time<(f.retryGearAt||0)){f.retrieving=null;return false;}
+  const item=m.dropped.find(o=>o.owner===f&&!o.picked&&m.time>=o.ready);
+  if(!item){f.retrieving=null;return false;}
+  const dx=item.x-f.x,dy=item.y-f.y,d=Math.hypot(dx,dy);
+  if(d<=22){recoverHeld(f,m);f.retrieving=null;return false;}
+  if(f.retrieving!==item){
+    f.retrieving=item;f.retrieveSince=m.time;
+    m.log(f.nm+' goes to collect '+W[item.wk].n+'.',f.side);
+  }
+  if(m.time-f.retrieveSince>4){f.retrieving=null;f.retryGearAt=m.time+4;return false;}
+  const pace=70*conditionModifiers(f).move,dist=Math.min(d,pace*dt);
+  f.x+=dx/d*dist;f.y+=dy/d*dist;
+  f.mv=true;f.walk+=dist*.12;
+  if(Math.abs(dx)>.05)f.f=dx>=0?1:-1;
+  keepIn(f);
+  recoverHeld(f,m);
+  if(item.picked)f.retrieving=null;
+  return true;
 }
 function physicalImpact(me,op,m,r,act){
   if(!m.physical||!op.condition||op.down||m.over)return;
@@ -646,7 +674,7 @@ function newMatch(dA,dB,opt,hooks){
   const n=Math.max(1,Math.min(30,opt.count|0||1));
   const fs=[mk(dA,0,opt)];
   for(let i=0;i<n;i++){const o=i===0?opt:Object.assign({},opt,{car:[opt.car&&opt.car[0],null]});const f=mk(dB,1,o);f.idx=i;if(n>1)f.nm=`${dB.name} ${i+1}`;fs.push(f);}
-  const m={time:0,over:false,winner:null,draw:false,map,f:fs,n,physical:!!opt.physical,dropped:[],
+  const m={time:0,over:false,winner:null,draw:false,map,f:fs,n,physical:!!opt.physical,retrieve:!!opt.retrieve,dropped:[],
     log:(hooks&&hooks.log)||(()=>{}),fx:(hooks&&hooks.fx)||(()=>{})};
   m.f[0].x=map.sp[0][0];m.f[0].y=map.sp[0][1];
   m.f.slice(1).forEach((f,i)=>{const ring=Math.floor((i+1)/7),k=i===0?0:i,a=k*2.4,r=i===0?0:22+ring*22+(i%3)*6;f.x=map.sp[1][0]+Math.cos(a)*r+(map.kind==='field'?20:0)*Math.sign(Math.cos(a));f.y=map.sp[1][1]+Math.sin(a)*r*.6;MAP=map;keepIn(f);});
@@ -723,6 +751,7 @@ function think(me,op,dt,m){
   if(me.state==='wind'&&me.act&&me.act.type==='pounce'){const v=(40+A*9)*3.2*dt;if(d>reachOf(me,me.wk)*.7){me.x+=dx/d*v;me.y+=dy/d*v*.8;keepIn(me);}}
   if(me.state==='wind'){me.t-=dt;if(me.t<=0){resolve(me,op,m,false);me.state='rec';me.t=.16;}return;}
   if(me.state==='rec'){me.t-=dt;if(me.t<=0){me.state='idle';if(Math.random()<me.bp.retreat+(me.hp/me.max<.3&&me.bp.patience>.5?.3:0))backstep(me,m,.3+Math.random()*.4);}return;}
+  if(seekDropped(me,m,dt))return;
   const stR=me.st/me.stMax;
   if(!me.gassed&&stR<.18){me.gassed=true;m.log(`${me.nm} is sucking air now. The hands are coming down.`,me.side);}
   if(stR>.5)me.gassed=false;
@@ -1153,7 +1182,21 @@ fillSelects();
 const GROUPS=['Martial','Caster','Support','Technical','Leader'],TORD=['Base','Evolved','Fusion','Unique'];
 const clsOpts='<option value="">No class</option>'+GROUPS.map(g=>`<optgroup label="${g}">`+CLASSES.filter(c=>c.c===g).sort((a,b)=>TORD.indexOf(a.t)-TORD.indexOf(b.t)||a.n.localeCompare(b.n)).map(c=>`<option value="${esc(c.n)}">${esc(c.n)} · ${c.t}</option>`).join('')+'</optgroup>').join('');
 const setCls=(sel,f)=>{if(f&&f.beast){const el=$(sel);el.disabled=true;el.innerHTML='<option value="">Beast — no class</option>';el.value='';const lb=document.querySelector(`label[for="${sel}"]`);if(lb)lb.textContent='Class';return;}const multi=f&&Array.isArray(f.cls)&&f.cls.length;const el=$(sel);el.disabled=!!multi;el.title=multi?'Classes come from this character\'s own file':'';el.innerHTML=multi?`<option value="@built">Classes: ${esc(f.cls.join(' / '))}</option>`:clsOpts;el.value=multi?'@built':((f&&f.cls)||'');const lb=document.querySelector(`label[for="${sel}"]`);if(lb)lb.textContent=multi?'Classes (from their file)':'Class';};
-const defCls=()=>{setCls('clsR',byId($('selR').value));setCls('clsB',byId($('selB').value));};
+function syncWeapons(side){
+  const def=byId($('sel'+side).value),p=$('weapon'+side),b=$('backup'+side),type=$('mtype').value;
+  const reset=p.dataset.fighter!==String(def&&def.id);
+  const prev=reset?'filed':p.value,oldB=reset?'none':b.value;
+  p.dataset.fighter=String(def&&def.id);
+  p.replaceChildren();b.replaceChildren();
+  const option=(host,k,label)=>{const o=document.createElement('option');o.value=k;o.textContent=label;host.append(o);};
+  option(p,'filed','As filed (original equipment)');option(b,'none','No backup');
+  for(const k of SELECT_WEAPONS){option(p,k,W[k].n);option(b,k,W[k].n);}
+  p.value=validWeapon(prev)?prev:'filed';b.value=validWeapon(oldB)&&oldB!==p.value?oldB:'none';
+  p.disabled=!def||!!def.beast||type==='bare'||type==='condemned';b.disabled=p.disabled||p.value==='filed';
+  p.title=p.disabled?'Equipment fixed by current match rules or creature type':'Override melee equipment for this match only';
+}
+function readWeapons(){return ['R','B'].map(side=>{const p=$('weapon'+side),b=$('backup'+side);return p.disabled||!validWeapon(p.value)?null:{primary:p.value,backup:b.disabled?'none':b.value};});}
+const defCls=()=>{setCls('clsR',byId($('selR').value));setCls('clsB',byId($('selB').value));syncWeapons('R');syncWeapons('B');};
 defCls();
 
 /* ---------- canvas ---------- */
@@ -1259,6 +1302,7 @@ function drawCombatCue(p){
   if(pick>0)cueLabel('RECOVERED',x,y-H-43,'#a4ebaf',Math.min(1,pick*3),13);
   if(inj>0&&c.injury)cueLabel(c.injury.text,x,y-H-59,'#ffd19a',Math.min(1,inj*3),11);
   if(!p.down&&p.stun>.12)cueLabel('STAGGERED',x,y+18,'#f7ce78',.9,11);
+  else if(!p.down&&p.retrieving&&!p.retrieving.picked)cueLabel('RETRIEVING '+W[p.retrieving.wk].n.toUpperCase(),x,y+18,'#a4ebaf',.95,11);
   ctx.restore();
 }
 function drawDroppedItem(item){
@@ -1836,7 +1880,7 @@ function line(x1,y1,x2,y2,c,w){ctx.strokeStyle=c;ctx.lineWidth=w;ctx.beginPath()
 
 /* ---------- HUD ---------- */
 function setHud(){
-  const report=$('injuryReport');const text=!match?'Ring the bell to inspect fighters.':!match.physical?'Original rules: physical damage disabled.':match.f.map(f=>{if(!f.condition)return f.nm+' · creature (original rules)';const zones=DAMAGE_ZONES.filter(k=>f.condition[k]).map(k=>DAMAGE_NAMES[k]+' '+DAMAGE_LEVELS[f.condition[k]]);return f.nm+' · '+(f.down?'Down':zones.length?zones.join(', '):'Healthy')+' · '+W[f.wk].n+(f.missingGear.length?' · Dropped: '+f.missingGear.map(k=>W[k].n).join(', '):'')+' · '+f.critTaken+' critical hit(s)';}).join('\n');if(report.textContent!==text)report.textContent=text;
+  const report=$('injuryReport');const text=!match?'Ring the bell to inspect fighters.':!match.physical?'Original rules: physical damage disabled.':match.f.map(f=>{if(!f.condition)return f.nm+' · creature (original rules)';const zones=DAMAGE_ZONES.filter(k=>f.condition[k]).map(k=>DAMAGE_NAMES[k]+' '+DAMAGE_LEVELS[f.condition[k]]);return f.nm+' · '+(f.down?'Down':zones.length?zones.join(', '):'Healthy')+' · '+W[f.wk].n+(f.missingGear.length?' · Dropped: '+f.missingGear.map(k=>W[k].n).join(', '):'')+(f.retrieving&&!f.retrieving.picked?' · Retrieving '+W[f.retrieving.wk].n:'')+' · '+f.critTaken+' critical hit(s)';}).join('\n');if(report.textContent!==text)report.textContent=text;
   const fA=match?match.f[0]:null,team=match?match.f.slice(1):null,fB=team?team.find(f=>!f.down)||team[0]:null;
   const a=fA?fA.d:byId($('selR').value),b=fB?fB.d:byId($('selB').value);
   if(!a||!b)return;
@@ -1853,14 +1897,14 @@ function setHud(){
 function recTxt(id){const c=careers[id];return c&&c.f?`${c.w}–${c.l}${c.d?'–'+c.d:''}`:'—';}
 function tape(){
   const a=byId($('selR').value),b=byId($('selB').value);if(!a||!b)return;
-  const inB=$('barrier').checked,gA=gearText(a,$('mtype').value),gB=gearText(b,$('mtype').value);
+  const inB=$('barrier').checked,ws=readWeapons(),gA=gearText(a,$('mtype').value,ws[0]),gB=gearText(b,$('mtype').value,ws[1]);
   const rows=STATS.map((n,i)=>[n,a.stats[i],b.stats[i]]);
   rows.push(['HP',f2(hpOf(a.stats)),f2(hpOf(b.stats))],['Usable mana',usable(a.stats[8],a.stats[9],inB),usable(b.stats[8],b.stats[9],inB)]);
   $('cmp').innerHTML=`<tr><th></th><th style="color:var(--red)">${esc(a.name)}</th><th style="color:var(--blue)">${esc(b.name)}</th></tr>`+
     `<tr><td>Weapons</td><td>${esc(gA.w)}</td><td>${esc(gB.w)}</td></tr>`+
     `<tr><td>Armour</td><td>${esc(gA.a)}</td><td>${esc(gB.a)}</td></tr>`+
     rows.map(([n,x,y])=>`<tr><td>${n}</td><td class="${+x>+y?'w':''}">${x}</td><td class="${+y>+x?'w':''}">${y}</td></tr>`).join('');
-  const mkA=mk(a,0,{inB,type:$('mtype').value,cls:[clsVal('clsR',a),'']}),mkB=mk(b,1,{inB,type:$('mtype').value,cls:['',clsVal('clsB',b)]});
+  const mkA=mk(a,0,{inB,type:$('mtype').value,weapons:ws,cls:[clsVal('clsR',a),'']}),mkB=mk(b,1,{inB,type:$('mtype').value,weapons:ws,cls:['',clsVal('clsB',b)]});
   const kA=mkA.kit,kB=mkB.kit;
   const sk=k=>k.cls?k.act.map(a=>esc(a.n)).join(', ')||'—':'—';
   const ps=(k,arm)=>{const o=[];if(k.dodge)o.push('evasion');if(k.tough)o.push('toughness');if(k.crit)o.push('crits');if(k.dmg)o.push('damage');if(k.counter)o.push('counters');if(k.defy)o.push('refuses to fall');if(k.stam)o.push('stamina');if(k.hreg)o.push('heals over time');if(k.mreg)o.push('mana regen');if(k.unarmDodge)o.push(arm&&arm!=='None'?'unarmoured defence (off: wearing armour)':'unarmoured defence');return o.join(', ')||'—';};
@@ -1873,7 +1917,7 @@ let careers={};try{careers=JSON.parse(localStorage.getItem(CKEY)||'{}')||{};}cat
 const saveCar=()=>{try{localStorage.setItem(CKEY,JSON.stringify(careers));}catch(e){}};
 const carOf=id=>careers[id]||(careers[id]=newCareer());
 let CURMAP=genMap('arena');
-const opts=()=>{const a=$('selR').value,b=$('selB').value;const fa=byId(a),fb=byId(b);return {physical:$('physical').checked,inB:$('barrier').checked,type:$('mtype').value,cls:[$('clsR').value,$('clsB').value],ground:$('ground').value,count:Math.max(1,Math.min(30,+$('cntB').value||1)),ids:[a,b],car:[fa&&fa.beast?null:carOf(a),fb&&fb.beast?null:carOf(b)]};};
+const opts=()=>{const a=$('selR').value,b=$('selB').value;const fa=byId(a),fb=byId(b);return {physical:$('physical').checked,retrieve:$('retrieve').checked,weapons:readWeapons(),inB:$('barrier').checked,type:$('mtype').value,cls:[$('clsR').value,$('clsB').value],ground:$('ground').value,count:Math.max(1,Math.min(30,+$('cntB').value||1)),ids:[a,b],car:[fa&&fa.beast?null:carOf(a),fb&&fb.beast?null:carOf(b)]};};
 const freshMap=()=>{CURMAP=genMap($('ground').value);MAP=CURMAP;size();};
 const clsVal=(sel,f)=>$(sel).value==='@built'?f.cls:$(sel).value;
 $('go').addEventListener('click',start);
@@ -1884,7 +1928,9 @@ $('pause').addEventListener('click',()=>{if(!running)return;paused=!paused;$('pa
 $('speed').addEventListener('click',e=>{const bt=e.target.closest('button');if(!bt)return;speed=+bt.dataset.v;for(const x of $('speed').children)x.setAttribute('aria-pressed',x===bt);});
 const RULES={filed:'Everyone carries the weapons and armour on their file.',nomagic:'As equipped, no guns or magic: weapons and armour as filed, but firearms stay in the locker and no spell, mana skill or magic special can be used. Bows and thrown weapons are allowed.',condemned:'Condemned Slot: everyone fights in prison issue with an arena-approved knife — no armour, no runes. Raw magic still works.',bare:'Bare hands: no weapons on either side. Armour stays as filed.'};
 function changed(){$('rule').textContent=RULES[$('mtype').value];running=false;match=null;parts=[];stains=[];$('banner').classList.remove('on');$('go').textContent='Ring the bell';setHud();tape();render();$('oddsOut').innerHTML='<p>Runs the same matchup 500 times in an instant and counts who walks out.</p>';}
-$('selR').addEventListener('change',()=>{defCls();changed();});$('selB').addEventListener('change',()=>{defCls();changed();});$('clsR').addEventListener('change',changed);$('clsB').addEventListener('change',changed);$('cntB').addEventListener('change',changed);$('barrier').addEventListener('change',changed);$('mtype').addEventListener('change',changed);$('ground').addEventListener('change',()=>{freshMap();changed();});
+$('selR').addEventListener('change',()=>{defCls();changed();});$('selB').addEventListener('change',()=>{defCls();changed();});$('clsR').addEventListener('change',changed);$('clsB').addEventListener('change',changed);$('cntB').addEventListener('change',changed);$('barrier').addEventListener('change',changed);$('mtype').addEventListener('change',()=>{syncWeapons('R');syncWeapons('B');changed();});
+for(const side of ['R','B']){for(const id of ['weapon'+side,'backup'+side])$(id).addEventListener('change',()=>{syncWeapons(side);changed();});}
+$('retrieve').addEventListener('change',changed);$('ground').addEventListener('change',()=>{freshMap();changed();});
 $('trainBtn').addEventListener('click',()=>{
   const a=byId($('selR').value),b=byId($('selB').value);if(!a||!b)return;
   $('trainOut').textContent='Training…';
