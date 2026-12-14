@@ -368,7 +368,8 @@ function kitFor(cls){
 const STATS=['Might','Agility','Endurance','Intellect','Awareness','Presence','Precision','Will','Mana','Fortune'];
 const W={
   fists:{n:'Fists',r:30,d:4,s:1.25,len:0,k:'unarmed'},
-  knife:{n:'Knife',r:38,d:6,s:1.2,len:11,k:'point'},
+  knife:{n:'Single dagger / knife',r:38,d:6,s:1.2,len:11,k:'point'},
+  daggers:{n:'Dual daggers',r:38,d:7,s:1.28,len:11,k:'point'},
   short:{n:'Short blade',r:34,d:5,s:1.3,len:8,k:'point'},
   blades:{n:'Twin blades',r:46,d:8,s:1.15,len:18,k:'edge'},
   sword:{n:'Sword',r:54,d:10,s:1,len:25,k:'edge'},
@@ -416,6 +417,7 @@ const TYPES={filed:'As filed',nomagic:'As equipped, no guns or magic',condemned:
 const VERB={
   fists:['lands a hook on','drives a straight into','cracks an elbow across','digs a body shot into','snaps a knee up into'],
   knife:['opens a cut on','slips the knife into','slashes across','stabs low into','drags the edge over'],
+  daggers:['lands a quick dagger strike on','flicks a dagger across','catches with a short blade'],
   short:['flicks the short blade into','opens a nick on','stabs quick and shallow into'],
   blades:['carves an X across','chains two cuts through','rakes both blades over','threads a thrust into'],
   sword:['hacks into','drives a thrust into','cuts down across','lays the edge into'],
@@ -448,7 +450,7 @@ const pick=a=>a[Math.floor(Math.random()*a.length)];
 const AR={cx:400,cy:318,rx:350,ry:150};
 
 // Match-local weapon overrides. These are existing fictional game equipment IDs.
-const SELECT_WEAPONS=['fists','knuckles','knife','short','shortsword','sword','blades','thrust','heavy','axe','greatsword','spear','polesword','chain'];
+const SELECT_WEAPONS=['fists','knuckles','knife','daggers','short','shortsword','sword','blades','thrust','heavy','axe','greatsword','spear','polesword','chain'];
 function validWeapon(k){return SELECT_WEAPONS.includes(k);}
 function loadout(def,type,override){
   const arm=def.armour||0;
@@ -896,6 +898,7 @@ const WEAPON_COMBOS={
  fists:[['Ashfall Rush','jab','hook','upper'],['Crosswind','jab','kick']],
  knuckles:[['Iron Rhythm','jab','hook','upper'],['Foundry Beat','hook','jab']],
  knife:[['Needle Flash','thrust','slash','thrust'],['Silver Flicker','slash','backslash']],
+ daggers:[['Twin Needles','thrust','thrust','slash'],['Viper Echo','slash','backslash'],['Silver Stitch','backslash','thrust','slash']],
  short:[['Cinder Flick','slash','thrust','backslash'],['Needle Echo','thrust','slash']],
  shortsword:[['Cinder Arc','slash','backslash','thrust'],['Iron Crescent','overhead','slash']],
  sword:[['Ashen Cross','slash','backslash','overhead'],['Iron Echo','thrust','slash']],
@@ -1172,6 +1175,8 @@ function think(me,op,dt,m){
     me.state='wind';me.ambush=me.lurk&&(me.hidT>1.2||(me.stint>1.2&&m.time-me.unhidAt<.6))&&op.state!=='wind';if(me.ambush){me.stint=0;me.lurk=false;}
     me.t=me.sp?.45:.22/(.7+A*.05);me.swing=swingKind(me);if(me.swapAtk&&me.swapTo){me.swing=me.swapTo;me.t=Math.max(me.t,me.swapTo==='flamingo'?.42:.32);m.fx('callout',me,0,null,{n:me.swapTo==='flamingo'?'The Flamingo':'Stance switch'});me.swapTo=null;}me.wdur=me.t;me.mv=false;
     if(m.connected)beginComboBeat(me,op,m,flow);
+    if(isPairedBlade(me.wk))me.pairHand=me.pairHand==='lead'?'rear':'lead';
+    else me.pairHand=null;
     me.cd=1/(W[me.wk].s*(.6+A*.06))*(1.3-.3*stR);
     me.st-=8+W[me.wk].d*.5;
     rhythmCommit(me,m);
@@ -1270,6 +1275,7 @@ function profileFor(def,kit,st){
 }
 function backstep(me,m,t){me.backT=t;me.hopAt=m.time;me.hopDur=Math.min(.42,Math.max(.26,t*.8));}
 function flav(me,m,text,gap){if(m.time-(me.flavAt||-99)<(gap||14))return;me.flavAt=m.time;m.log(text,me.side);}
+function isPairedBlade(wk){return wk==='daggers'||wk==='blades';}
 function swingKind(me){
   const a=me.act,k=me.wk,r=Math.random();
   if(me.d.beast&&me.d.body!=='humanoid')return 'bite';
@@ -1277,6 +1283,7 @@ function swingKind(me){
   if(a&&a.type==='shot')return 'shoot';
   const styleMove=disciplineAnimation(me,r);if(styleMove)return styleMove;
   if(k==='fists'||k==='knuckles'){const ma=me.kit&&/martial|monk|kensei|pit champion|dualist/i.test(me.kit.cls||'')||me.cfg;return me.cfg?(r<.25?'jab':r<.45?'hook':r<.58?'upper':r<.88?'flamingo':'kick'):(r<.32?'jab':r<.55?'hook':r<.72?'upper':ma&&r<.86?'flamingo':'kick');}
+  if(k==='daggers')return r<.48?'thrust':r<.74?'slash':'backslash';
   if(k==='claws')return r<.5?'slash':r<.75?'backslash':'upper';
   if(/spear|knife|short|thrust|bladeside/.test(k)&&k!=='shortsword')return r<.7?'thrust':'slash';
   if(/heavy|axe|greatsword|polesword/.test(k))return r<.65?'overhead':'slash';
@@ -1331,7 +1338,7 @@ function land(me,op,m,dmg){
 /* AA-C25 — abstract arcade defense outcomes. Fictional probabilities,
    not a model of real-world fighting. Existing paid attacks resolve once. */
 function defenseGear(p){
- return ['knife','short','shortsword','sword','thrust','blades','bladeside','greatsword','heavy','axe','spear','polesword'].includes(p.wk)?'armed':(['fists','knuckles'].includes(p.wk)?'hand':'other');
+ return ['knife','daggers','short','shortsword','sword','thrust','blades','bladeside','greatsword','heavy','axe','spear','polesword'].includes(p.wk)?'armed':(['fists','knuckles'].includes(p.wk)?'hand':'other');
 }
 function defenseReady(p,m){
  return !p.down&&!p.d.beast&&!p.grapple&&!p.retrieving&&!p.fleeing&&p.stun<=0&&p.st>=8&&m.time>=(p.groundUntil||0)&&m.time>=(p.defenseReady||0);
@@ -1509,8 +1516,8 @@ function crGear(items,weapText){
   let weapon='fists',configs=null;
   const uniq=[];melee.forEach(t=>{if(!uniq.includes(t))uniq.push(t)});
   const twin=t=>melee.filter(x=>x===t).length>1&&/shortsword|sword|knife/.test(t);
-  const seq=uniq.map(t=>twin(t)?'blades':t);
-  if(!seq.length){const w=(weapText||'').toLowerCase();weapon=/claw/.test(w)?'claws':/hammer|mace|club|maul/.test(w)?'heavy':/axe/.test(w)?'axe':/sword|blade/.test(w)?'sword':/knife|dagger/.test(w)?'knife':'fists';}
+  const seq=uniq.map(t=>twin(t)?(t==='knife'?'daggers':'blades'):t);
+  if(!seq.length){const w=(weapText||'').toLowerCase();weapon=/\b(?:dual|twin|paired|two|pair of)\s+(?:daggers|knives)\b/.test(w)?'daggers':/claw/.test(w)?'claws':/hammer|mace|club|maul/.test(w)?'heavy':/axe/.test(w)?'axe':/sword|blade/.test(w)?'sword':/knife|dagger/.test(w)?'knife':'fists';}
   else if(seq.length===1)weapon=seq[0];
   else{weapon=seq[0];configs=seq.slice(0,4);if(!configs.includes('fists')&&configs.length<4)configs.push('fists');}
   return {weapon,configs,shield,ranged:ranged.slice(0,3)};
@@ -1557,7 +1564,7 @@ function fromSheet(text){
 {
 const ROSTER=[
   {id:'brick',style:'Chains, pipes, hooks and salvaged tools. Unpredictable. Overconfident up close, with a temper skilled opponents can bait.',cls:'Warrior',name:'Brick',full:'Ragan "Brick" Keld',weapon:'heavy',armour:1,trait:'hook',stats:[7,3,7,3,3,4,2,5,2,3]},
-  {id:'slate',style:'Close range, fast and precise; angles, feints and misdirection; conserves movement. Calm and hard to read.',cls:'Rogue',name:'Slate',full:'Caelan "Slate" Morran',weapon:'knife',off:'short',armour:1,stats:[3,7,3,4,7,4,4,5,4,4]},
+  {id:'slate',style:'Close range, fast and precise; angles, feints and misdirection; conserves movement. Calm and hard to read.',cls:'Rogue',name:'Slate',full:'Caelan "Slate" Morran',weapon:'daggers',armour:1,stats:[3,7,3,4,7,4,4,5,4,4]},
   {id:'nix',style:'Traditional boxing: footwork, defence and counters; controls range and wears opponents down. Patience. Refuses to stay down. Overconfidence.',cls:'Martial Artist',name:'Nix',full:'Darian "Nix" Haldren',weapon:'fists',armour:0,stats:[6,3,7,5,5,4,3,6,2,2]},
   {id:'patch',style:'Patient, observant and deceptive. Draws opponents in and uses psychological pressure. Fights dirty. Slow to move. Toying with opponents.',cls:'Rogue',name:'Patch',full:'Edwin "Patch" Mallory',weapon:'knife',armour:0,stats:[4,2,2,4,5,4,3,4,3,3]},
   {id:'siege',style:'Methodical and disciplined. Angles and deception; kills quickly.',cls:'Fighter',name:'Siege',full:'Brannan "Siege" Kell',weapon:'knife',armour:0,stats:[5,3,5,4,5,4,3,6,2,3]},
@@ -1957,7 +1964,7 @@ function noteCue(kind,p,dmg,src,extra){
 // AA-C20: outcome-driven fictional animation, not an additional combat rule.
 const exchangeCache=new WeakMap();
 function exchangesOn(){return $('weaponExchange').checked&&$('weaponFlow').checked;}
-function rigidWeapon(p){return !!p&&!p.d?.beast&&['knife','short','shortsword','sword','thrust','blades','bladeside','greatsword','heavy','axe','spear','polesword'].includes(p.wk);}
+function rigidWeapon(p){return !!p&&!p.d?.beast&&['knife','daggers','short','shortsword','sword','thrust','blades','bladeside','greatsword','heavy','axe','spear','polesword'].includes(p.wk);}
 function noteWeaponExchange(p,src,extra){
  if(!exchangesOn()||!rigidWeapon(p)||!rigidWeapon(src)||p.down||p.grapple||extra?.dodge==='hop')return;
  // The original engine recorded a miss, not a successful parry. This
@@ -2348,7 +2355,7 @@ const KEYS=['lean','crouch','tF','sF','tB','sB','uF','fF','uB','fB','wF','head',
 const lerpP=(a,b,t)=>{const o={};for(const k of KEYS)o[k]=a[k]+(b[k]-a[k])*t;return o;};
 const withP=(a,o)=>Object.assign({},a,o);
 const ease=t=>t<0?0:t>1?1:t*t*(3-2*t);
-const fam=k=>/fists|knuckles|claws|slam|nip|bite|maul|fangs|pincer|rend/.test(k)?'hand':k==='spear'?'spear':/heavy|axe|greatsword|polesword/.test(k)?'two':k==='flame'?'cast':/knife|short$/.test(k)?'knife':'blade';
+const fam=k=>/fists|knuckles|claws|slam|nip|bite|maul|fangs|pincer|rend/.test(k)?'hand':k==='spear'?'spear':/heavy|axe|greatsword|polesword/.test(k)?'two':k==='flame'?'cast':/knife|daggers|short$/.test(k)?'knife':'blade';
 // AA-C14: individual stylized game animation signatures, not technique instruction.
 // Values affect only the displayed rig; the original simulation is untouched.
 const STYLE_MOTION={
@@ -2490,6 +2497,7 @@ const OVER={
    independent of combat decisions, timing, reach and damage. */
 const WEAPON_FLOW={
  knife:{group:'compact',weight:.65,wrist:.50,sway:.045,follow:.27,rate:27},
+ daggers:{group:'paired',weight:.66,wrist:.54,sway:.045,follow:.27,rate:27},
  short:{group:'compact',weight:.61,wrist:.48,sway:.042,follow:.25,rate:28},
  shortsword:{group:'blade',weight:.82,wrist:.66,sway:.038,follow:.36,rate:24},
  sword:{group:'blade',weight:1,wrist:.83,sway:.032,follow:.42,rate:23},
@@ -2529,6 +2537,7 @@ function weaponFlowPose(p,g,P,v){
 /* AA-C28: cosmetic weapon carriage, locomotion and follow-through.
    Uses observed movement only; never changes combat speed or recovery time. */
 const WEAPON_CARRIAGE={
+ daggers:    {guard:[.94,-.64,-.32,1.15,-.80],carry:[.92,-.32,-.34,1.12,-.48],mass:.47,swing:.80,bob:.73,settle:.12},
  knife:      {guard:[1.10,-.92,-.28,1.32,-1.15],carry:[.95,-.64,-.25,1.30,-.93],mass:.44,swing:.85,bob:.75,settle:.11},
  short:      {guard:[1.02,-.75,-.32,1.32,-1.02],carry:[.92,-.48,-.34,1.30,-.87],mass:.50,swing:.76,bob:.72,settle:.12},
  shortsword: {guard:[.91,-.38,-.65,1.30,-.85],carry:[.98,.05,-.91,1.34,-.62],mass:.65,swing:.63,bob:.68,settle:.15},
@@ -2616,6 +2625,10 @@ function poseOf(p,T){
   }
   if(weaponFlow&&(p.state==='wind'||p.state==='rec')&&['slash','backslash','overhead','thrust'].includes(p.swing))P=weaponFlowPose(p,g,P,weaponFlow);
   if(carriage)P=weaponRecoveryPose(P,p,carriage);
+  // Alternate the active visual arm for paired blade attacks. The other arm returns to guard.
+  if(isPairedBlade(p.wk)&&['wind','rec'].includes(p.state)&&['slash','backslash','overhead','thrust'].includes(p.swing)&&p.pairHand==='rear'){
+    P={...P,uB:P.uF,fB:P.fF,uF:g.uF,fF:g.fF,wF:g.wF};
+  }
   const blend=(o,w)=>{if(w>0)P=lerpP(P,withP(P,o),Math.min(1,w));};
   if(p.gassed)blend(OVER.gassed,.7);
   if(p.stun>.25)blend(OVER.stagger,Math.min(1,p.stun*2));
@@ -2907,8 +2920,8 @@ function originalFighter(p){
   // back leg + back arm (behind)
   seg([[hipX,hipY],kneeB,footB,[footB[0]+L.ft,footB[1]]],lw,col);seg([[hipX,hipY],kneeB,footB,[footB[0]+L.ft,footB[1]]],lw,dark);
   if(!twoHand){seg([shB,elB,haB],lw,col);seg([shB,elB,haB],lw,dark);}
-  if(!p.down&&!shooting&&!twoHand&&p.ws.length>1&&!p.cfg){const o=p.ws[0]===wk?p.ws[1]:p.ws[0];drawWeapon(o,haB[0],haB[1],P.fB+.35,s);}
-  if(!p.down&&!shooting&&wk==='blades')drawWeapon('blades',haB[0],haB[1],P.fB+.35,s);
+  if(!p.down&&!shooting&&!twoHand&&!isPairedBlade(wk)&&p.ws.length>1&&!p.cfg){const o=p.ws[0]===wk?p.ws[1]:p.ws[0];drawWeapon(o,haB[0],haB[1],P.fB+.35,s);}
+  if(!p.down&&!shooting&&isPairedBlade(wk)){const rearAngle=P.fB+(p.pairHand==='rear'&&p.state!=='idle'?-.28:.35);drawWeapon(wk,haB[0],haB[1],rearAngle,s);}
   // torso, head
   seg([[hipX,hipY],ch],lw*1.6,col);seg([ch,nk],lw,col);
   ctx.fillStyle=col;ctx.beginPath();ctx.arc(hd[0],hd[1],L.hr,0,7);ctx.fill();
@@ -3218,8 +3231,8 @@ function articulatedFighter(p){
   // back leg + back arm (behind)
   if(shaped){modelLimb(m,hipB,kneeB,footB,'leg',true);modelBoot(m,footB,toeB,true);if(!twoHand){modelShoulder(m,shB,true);modelLimb(m,shB,elB,haB,'arm',true);}}
   else{seg([hipB,kneeB,footB,toeB],lw,col);seg([hipB,kneeB,footB,toeB],lw,dark);if(!twoHand){seg([shB,elB,haB],lw,col);seg([shB,elB,haB],lw,dark);}}
-  if(!p.down&&!shooting&&!twoHand&&p.ws.length>1&&!p.cfg){const o=p.ws[0]===wk?p.ws[1]:p.ws[0];drawWeapon(o,haB[0],haB[1],P.fB+.35,s);}
-  if(!p.down&&!shooting&&wk==='blades')drawWeapon('blades',haB[0],haB[1],P.fB+.35,s);
+  if(!p.down&&!shooting&&!twoHand&&!isPairedBlade(wk)&&p.ws.length>1&&!p.cfg){const o=p.ws[0]===wk?p.ws[1]:p.ws[0];drawWeapon(o,haB[0],haB[1],P.fB+.35,s);}
+  if(!p.down&&!shooting&&isPairedBlade(wk)){const rearAngle=P.fB+(p.pairHand==='rear'&&p.state!=='idle'?-.28:.35);drawWeapon(wk,haB[0],haB[1],rearAngle,s);}
   // torso, head
   if(shaped){modelTorso(m,[hipX,hipY],waist,ch,nk);modelHead(m,hd,ha,L.hr*1.02,T-p.hurtAt<.12);}
   else{seg([hipB,hipF],lw*1.2,col);seg([[hipX,hipY],waist,ch],lw*1.45,col);seg([shB,shF],lw*1.15,col);seg([ch,nk],lw,col);ctx.fillStyle=col;ctx.beginPath();ctx.arc(hd[0],hd[1],L.hr,0,7);ctx.fill();}
@@ -3235,7 +3248,7 @@ function articulatedFighter(p){
     if(shooting)drawGun(haF[0],haF[1],P.fF,s);
     else heldWeapon(p,haF,wAng,s,T,p.sp&&p.state==='wind');
   }
-  if(shaped){if(twoHand){modelShoulder(m,shB,true);modelLimb(m,shB,elB,haB,'arm',true);}modelHand(m,haB,elB,true,false,twoHand?wAng:null);modelShoulder(m,shF,false);modelLimb(m,shF,elF,haF,'arm',false);modelHand(m,haF,elF,false,wk==='fists'&&p.state==='idle',!p.down&&!p.grapple&&!p.retrieving&&!shooting&&rigidWeapon(p)?wAng:null);}
+  if(shaped){if(twoHand){modelShoulder(m,shB,true);modelLimb(m,shB,elB,haB,'arm',true);}modelHand(m,haB,elB,true,false,twoHand?wAng:!p.down&&!shooting&&isPairedBlade(wk)?P.fB+(p.pairHand==='rear'&&p.state!=='idle'?-.28:.35):null);modelShoulder(m,shF,false);modelLimb(m,shF,elF,haF,'arm',false);modelHand(m,haF,elF,false,wk==='fists'&&p.state==='idle',!p.down&&!p.grapple&&!p.retrieving&&!shooting&&rigidWeapon(p)?wAng:null);}
   else{if(twoHand)seg([shB,elB,haB],lw,col);seg([shF,elF,haF],lw,col);ctx.fillStyle=col;[haF,haB].forEach(h=>{ctx.beginPath();ctx.arc(h[0],h[1],lw*.75,0,7);ctx.fill();});}
   if(p.condition){const spots={head:hd,torso:waist,armF:elF,armB:elB,legF:kneeF,legB:kneeB};for(const k of DAMAGE_ZONES){const level=p.condition[k];if(level){const p0=spots[k];jointMark(p0[0],p0[1],Math.max(2,lw*.85),['','#ecc06d','#d87c4b','#a64640'][level]);if(cuesOn()){ctx.strokeStyle=['','#ecc06d','#d87c4b','#a64640'][level];ctx.lineWidth=1;ctx.beginPath();ctx.arc(p0[0],p0[1],Math.max(4,lw*1.35),0,Math.PI*2);ctx.stroke();}}}}
   // A small joint highlight helps the limbs read at arena scale.
@@ -3367,18 +3380,18 @@ function drawBeast(p,T){
 function detailedWeapon(k,hx,hy,a,s,charging){
  if(!detailedWorld())return false;
  const w=W[k],L=w?w.len:0;if(!L)return false;
- const blade=['knife','short','shortsword','sword','thrust','greatsword','blades','bladeside'].includes(k);
+ const blade=['knife','daggers','short','shortsword','sword','thrust','greatsword','blades','bladeside'].includes(k);
  if(!blade&&!['heavy','axe','spear','polesword','chain','claws'].includes(k))return false;
  ctx.save();ctx.translate(hx,hy);ctx.rotate(a);ctx.scale(s,s);
  const steel='#b8c0c5',light='#eff1e8',dark='#555d64',edge='#25292b',wood='#705239';
  if(blade){
-  const wide=k==='greatsword'?2.7:k==='thrust'?1.9:k==='knife'||k==='short'?1.05:1.65;
+  const wide=k==='greatsword'?2.7:k==='thrust'?1.9:k==='knife'||k==='daggers'||k==='short'?1.05:1.65;
   const gripTail=-gripGeometry(k).tail;
   modelPoly([[gripTail,-1.3],[1,-1.3],[1,1.3],[gripTail,1.3]],wood,edge,.55);modelOval([gripTail,0],1.2,1.35,dark,edge,.55);
   modelPoly([[.3,-wide],[L*.81,-wide*.83],[L,0],[L*.81,wide*.83],[.3,wide]],sculpted()?modelLight([0,-wide],[0,wide],steel,light):steel,edge,.6);
   modelPoly([[1,-wide*.7],[L*.80,-wide*.58],[L,0],[2,0]],light,null);
   if(sculpted()&&L>12)seg([[3,0],[L*.77,0]],.55,'#707d86');
-  if(!['knife','short','blades','bladeside'].includes(k))modelPoly([[-1,-wide*2.2],[1,-wide*2.2],[1,wide*2.2],[-1,wide*2.2]],'#91806a',edge,.6);
+  if(!['knife','daggers','short','blades','bladeside'].includes(k))modelPoly([[-1,-wide*2.2],[1,-wide*2.2],[1,wide*2.2],[-1,wide*2.2]],'#91806a',edge,.6);
  }else if(k==='chain'){
   for(let i=0;i<Math.max(5,Math.round(L/3));i++)modelOval([i*3,Math.sin(i*1.05)*2],2,1.15,i%2?dark:steel,edge,.5,i%2?.4:-.4);
  }else if(k==='claws'){
@@ -3404,7 +3417,7 @@ function drawWeapon(k,hx,hy,a,s,charging){
   const ln=(x1,y1,x2,y2,col,w)=>{ctx.strokeStyle=col;ctx.lineWidth=w;ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();};
   const guard=(w,col)=>ln(hx-n*w,hy+c*w,hx+n*w,hy-c*w,col,2*s);
   switch(k){
-    case 'knife':case 'short':ln(hx,hy,...tip(1),steel,2*s);break;
+    case 'knife':case 'daggers':case 'short':ln(hx,hy,...tip(1),steel,2*s);break;
     case 'shortsword':ln(hx,hy,...tip(1),steel,2.4*s);guard(3*s,'#8a6a40');break;
     case 'sword':ln(hx,hy,...tip(1),steel,2.6*s);guard(4*s,'#8a6a40');break;
     case 'thrust':ln(hx,hy,...tip(1),steel,3*s);guard(5*s,'#8a6a40');break;
