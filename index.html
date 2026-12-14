@@ -29,7 +29,7 @@ header p{margin:4px 0 0;color:var(--dim);font-size:15px}
 </style>
 <header class="wrap">
   <h1>The Crucible · fight simulator</h1>
-  <small style="color:var(--gold)">CURRENT BUILD · Weapons & Recovery 01</small>
+  <small style="color:var(--gold)">CURRENT BUILD · Anatomical Models 01</small>
   <p>Ashmere · Year 755. Put two fighters in, ring the bell, and let their stats fight it out.</p>
 </header>
 
@@ -91,6 +91,7 @@ canvas{display:block;width:100%;height:auto;aspect-ratio:16/10}
     <select id="ground" aria-label="Ground"><option value="arena">Ground: arena, open sand</option><option value="ruin">Ground: arena, the Ruin</option><option value="field">Ground: field, forest</option></select>
     <label class="tog"><input type="checkbox" id="learnOn" checked> Fighters learn</label>
     <label class="tog"><input type="checkbox" id="articulate" checked> Enhanced animation</label>
+    <label class="tog"><input type="checkbox" id="anatomical" checked> Anatomical models</label>
     <label class="tog"><input type="checkbox" id="readability" checked> Combat cues</label>
     <label class="tog"><input type="checkbox" id="physical" checked> Physical damage &amp; disarm</label>
     <label class="tog"><input type="checkbox" id="retrieve" checked> Seek dropped gear</label>
@@ -1713,6 +1714,93 @@ function originalFighter(p){
   ctx.fillStyle=col;[haF,haB].forEach(h=>{ctx.beginPath();ctx.arc(h[0],h[1],lw*.75,0,7);ctx.fill();});
   ctx.restore();
 }
+/* AA-C08: procedural shaped humanoid meshes on the existing 2D joint rig.
+   All geometry is render-local. No generated asset files or gameplay mutations. */
+function bodyModel(p,H){
+  const a=Math.max(0,Math.min(3,p.arm||0)),stat=p.s||[],bulk=animClamp(.86+((stat[0]||5)+(stat[2]||5))*.019,.86,1.35);
+  const skin='#bda68c',red=p.side===0;
+  return {a,bulk,H,cloth:red?'#783c37':'#354d75',clothLight:red?'#ad6252':'#5c80b4',team:red?'#e76e53':'#71adff',
+    metal:['#705d4b','#87766a','#69737b','#75828d'][a],metalLight:['#b29b83','#c0ae97','#b0c3cd','#d0dce2'][a],
+    skin,outline:'#211c1c',boot:'#403d38',belt:'#41332c'};
+}
+function modelPoly(pts,fill,edge='#211c1c',width=1){
+  ctx.beginPath();ctx.moveTo(pts[0][0],pts[0][1]);for(let i=1;i<pts.length;i++)ctx.lineTo(pts[i][0],pts[i][1]);ctx.closePath();ctx.fillStyle=fill;ctx.fill();
+  if(edge){ctx.strokeStyle=edge;ctx.lineWidth=width;ctx.stroke();}
+}
+function modelOval(q,rx,ry,fill,edge='#211c1c',width=1,angle=0){
+  ctx.beginPath();ctx.ellipse(q[0],q[1],Math.max(.2,rx),Math.max(.2,ry),angle,0,Math.PI*2);ctx.fillStyle=fill;ctx.fill();if(edge){ctx.strokeStyle=edge;ctx.lineWidth=width;ctx.stroke();}
+}
+function modelSegment(a,b,ra,rb,fill,highlight,H,edge='#211c1c'){
+  const dx=b[0]-a[0],dy=b[1]-a[1],d=Math.hypot(dx,dy)||.001,nx=-dy/d,ny=dx/d;
+  const v=(q,r)=>[q[0]+nx*r,q[1]+ny*r],w=Math.max(.6,H*.012);
+  modelPoly([v(a,ra),v(b,rb),v(b,-rb),v(a,-ra)],fill,edge,w);
+  // Narrow bevel on the light-facing side, with a shaded opposite panel.
+  modelPoly([v(a,-ra*.76),v(b,-rb*.76),v(b,-rb*.27),v(a,-ra*.27)],highlight,null);
+  modelPoly([v(a,ra*.40),v(b,rb*.40),v(b,rb*.90),v(a,ra*.90)],'rgba(0,0,0,.19)',null);
+}
+function modelLimb(m,a,b,c,kind,far){
+  const H=m.H,arm=kind==='arm',bulk=m.bulk,armor=m.a;
+  const upper=H*(arm?.040:.057)*bulk,lower=H*(arm?.033:.039)*bulk;
+  ctx.save();if(far)ctx.globalAlpha*=.72;
+  modelSegment(a,b,upper*(1+armor*.09),upper*.73,m.cloth,m.clothLight,H,m.outline);
+  if(armor>=2)modelSegment([a[0]+(b[0]-a[0])*.13,a[1]+(b[1]-a[1])*.13],[a[0]+(b[0]-a[0])*.75,a[1]+(b[1]-a[1])*.75],upper*1.13,upper*.86,m.metal,m.metalLight,H);
+  modelOval(b,upper*.72,upper*.72,armor>=2?m.metal:m.clothLight,m.outline,H*.011);
+  modelSegment(b,c,lower*(1+armor*.1),lower*.68,armor>=1?m.metal:m.cloth,armor>=1?m.metalLight:m.clothLight,H);
+  if(armor===3)modelOval(b,upper*.50,upper*.50,m.metalLight,m.outline,H*.01);
+  ctx.restore();
+}
+function modelBoot(m,ankle,toe,far){
+  const H=m.H,angle=Math.atan2(toe[1]-ankle[1],toe[0]-ankle[0]),len=Math.hypot(toe[0]-ankle[0],toe[1]-ankle[1])+H*.045;
+  ctx.save();if(far)ctx.globalAlpha*=.72;ctx.translate(ankle[0],ankle[1]);ctx.rotate(angle);
+  modelPoly([[-H*.045,-H*.046],[H*.015,-H*.057],[len*.72,-H*.034],[len,-H*.018],[len,H*.018],[-H*.046,H*.022]],m.boot,m.outline,H*.012);
+  modelPoly([[-H*.043,H*.008],[len,H*.005],[len,H*.019],[-H*.043,H*.023]],'#1e1c1b',null);
+  if(m.a>=2)modelPoly([[H*.018,-H*.041],[len*.73,-H*.029],[len*.9,-H*.008],[H*.026,-H*.008]],m.metal,null);
+  ctx.restore();
+}
+function modelHand(m,wrist,elbow,far,open=false){
+  const H=m.H,ang=Math.atan2(wrist[1]-elbow[1],wrist[0]-elbow[0]);
+  ctx.save();if(far)ctx.globalAlpha*=.72;ctx.translate(wrist[0],wrist[1]);ctx.rotate(ang);
+  modelOval([0,0],H*(open?.035:.043),H*.032,m.a?m.boot:m.skin,m.outline,H*.01);
+  modelSegment([-H*.025,-H*.018],[H*.021,-H*.018],H*.009,H*.006,m.a?m.metal:m.skin,m.a?m.metalLight:'#ddc4a7',H);
+  if(open)modelSegment([H*.005,H*.017],[H*.040,H*.032],H*.011,H*.006,m.a?m.boot:m.skin,m.a?m.metal:'#ddc4a7',H);
+  ctx.restore();
+}
+function modelTorso(m,hip,waist,ch,nk){
+  const H=m.H,a=m.a,b=m.bulk,dx=ch[0]-hip[0],dy=ch[1]-hip[1],d=Math.hypot(dx,dy)||.001,n=[-dy/d,dx/d];
+  const side=(q,r)=>[q[0]+n[0]*r,q[1]+n[1]*r],sw=H*(.096+a*.012)*b,ww=H*.057*b,hw=H*.074*b;
+  modelSegment(hip,waist,hw,ww,m.cloth,m.clothLight,H);
+  modelPoly([side(ch,sw),side(waist,ww),side(waist,-ww),side(ch,-sw),[ch[0]+dx*.12,ch[1]+dy*.12]],m.cloth,m.outline,H*.014);
+  if(a){
+    modelPoly([side(ch,sw*.91),side(waist,ww*.83),side(waist,-ww*.83),side(ch,-sw*.91)],m.metal,m.outline,H*.012);
+    modelPoly([side(ch,-sw*.72),side(waist,-ww*.62),side(waist,-ww*.16),side(ch,-sw*.19)],m.metalLight,null);
+    if(a>=2)for(const t of [.28,.57,.80]){const q=[ch[0]+(waist[0]-ch[0])*t,ch[1]+(waist[1]-ch[1])*t],r=sw*(1-t)+ww*t;seg([side(q,-r*.82),side(q,r*.82)],Math.max(.55,H*.013),m.outline);}
+  }
+  // Team tabard strip and belt are visual only, not faction insignia.
+  modelPoly([side(ch,-sw*.16),side(waist,-ww*.13),side(waist,ww*.20),side(ch,sw*.20)],m.team,null);
+  modelSegment([hip[0]+dx*.17,hip[1]+dy*.17],waist,ww*1.13,ww*1.12,m.belt,'#71604b',H);
+  modelSegment(ch,nk,H*.029,H*.025,m.a?m.cloth:m.skin,m.clothLight,H);
+}
+function modelShoulder(m,q,far){
+  if(m.a<1)return;ctx.save();if(far)ctx.globalAlpha*=.72;modelOval(q,m.H*(.047+.012*m.a)*m.bulk,m.H*(.047+.008*m.a),m.metal,m.outline,m.H*.012);modelOval([q[0]-m.H*.012,q[1]-m.H*.017],m.H*.028,m.H*.012,m.metalLight,null);ctx.restore();
+}
+function modelHead(m,hd,ha,r,flash){
+  ctx.save();ctx.translate(hd[0],hd[1]);ctx.rotate(ha*.60);
+  if(m.a>=2){
+    modelPoly([[-r*.91,-r*.61],[-r*.40,-r*1.03],[r*.60,-r*.96],[r*.97,-r*.29],[r*.83,r*.65],[r*.30,r*.96],[-r*.62,r*.72]],flash?'#f5eee2':m.metal,m.outline,r*.10);
+    modelPoly([[-r*.67,-r*.56],[-r*.30,-r*.87],[r*.54,-r*.78],[r*.66,-r*.48]],m.metalLight,null);
+    modelPoly([[r*.02,-r*.22],[r*.94,-r*.33],[r*.89,r*.09],[r*.04,r*.03]],'#24272b',m.outline,r*.07);
+    seg([[r*.30,-r*.12],[r*.83,-r*.17]],Math.max(.7,r*.13),m.team);
+    if(m.a===3)modelPoly([[r*.13,r*.18],[r*.91,r*.12],[r*.70,r*.64],[r*.14,r*.81]],m.metalLight,m.outline,r*.07);
+  }else{
+    modelOval([0,0],r*.83,r*1.02,flash?'#f5eee2':m.skin,m.outline,r*.10);
+    modelPoly([[-r*.86,-r*.28],[-r*.67,-r*.88],[r*.29,-r*1.02],[r*.74,-r*.55],[r*.34,-r*.42],[-r*.30,-r*.32]],m.a?m.cloth:'#4e4037',m.outline,r*.08);
+    modelPoly([[r*.45,-r*.15],[r*.96,r*.10],[r*.50,r*.30]],m.skin,m.outline,r*.06);
+    seg([[r*.31,-r*.20],[r*.58,-r*.20]],Math.max(.6,r*.12),'#292321');
+    seg([[r*.38,r*.52],[r*.64,r*.44]],Math.max(.5,r*.06),'#79624e');
+  }
+  ctx.restore();
+}
+
 function articulatedFighter(p){
   const T=match.time+(match.post||0);
   if(p.fled)return;
@@ -1720,6 +1808,7 @@ function articulatedFighter(p){
   const depth=.8+(p.y-(AR.cy-AR.ry))/(2*AR.ry)*.35;
   const s=p.sz*depth*1.3,H=56*s;
   const L={th:.25*H,sh:.25*H,sp:.28*H,ua:.17*H,fa:.16*H,hr:.085*H,nk:.05*H,ft:.07*H};
+  const shaped=$('anatomical').checked&&!p.d.beast,m=shaped?bodyModel(p,H):null;
   const col=T-p.hurtAt<.12?'#ffffff':COL[p.side];
   const lw=Math.max(2,3*s)*(p.d.id==='b-golem'?1.7:1);
   {const hq=(T-(p.hopAt||-9))/(p.hopDur||.3),k=hq>=0&&hq<1?1-Math.sin(Math.PI*hq)*.4:1;ctx.fillStyle='rgba(0,0,0,.28)';ctx.beginPath();ctx.ellipse(p.x,p.y,16*s*k,5*s*k,0,0,7);ctx.fill();}
@@ -1738,7 +1827,7 @@ function articulatedFighter(p){
   const vert=(t,sn)=>L.th*Math.sin(t)+L.sh*Math.sin(sn);
   const originalHip=-Math.max(vert(P.tF,P.sF),vert(P.tB,P.sB));
   const hipY=originalHip*(1-gait)+(-H*.425+Math.cos(motion.v.phase*4*PI)*H*.010)*gait+cue.pick*H*.12,hipX=P.dx*s;
-  const hipF=[hipX+1.15*s,hipY],hipB=[hipX-1.15*s,hipY];
+  const hipSpan=shaped?H*.037*m.bulk:1.15*s,hipF=[hipX+hipSpan,hipY],hipB=[hipX-hipSpan,hipY];
   const localF=pt(hipF[0],hipF[1],P.tF,L.th),localB=pt(hipB[0],hipB[1],P.tB,L.th);
   const endF=pt(localF[0],localF[1],P.sF,L.sh),endB=pt(localB[0],localB[1],P.sB,L.sh);
   const plants=lift>0||fall>0?null:plantedFeet(p,H,motion);if(!plants&&(lift>0||fall>0))motion.v.feet=null;
@@ -1753,7 +1842,8 @@ function articulatedFighter(p){
   const ha=P.lean+P.head*.6;
   const nk=[ch[0]+Math.sin(ha)*L.nk,ch[1]-Math.cos(ha)*L.nk];
   const hd=[nk[0]+Math.sin(ha)*L.hr,nk[1]-Math.cos(ha)*L.hr];
-  const shF=[ch[0]+(1.2-weight*.45)*s,ch[1]+L.hr*.3+weight*s*.28],shB=[ch[0]-(1.2-weight*.45)*s,ch[1]+L.hr*.3-weight*s*.28];
+  const span=shaped?H*(.075+.008*m.a)*m.bulk*(1-weight*.10):(1.2-weight*.45)*s;
+  const shF=[ch[0]+span,ch[1]+L.hr*.3+weight*s*.28],shB=[ch[0]-span,ch[1]+L.hr*.3-weight*s*.28];
   // arms
   let elF=pt(shF[0],shF[1],P.uF,L.ua),haF=pt(elF[0],elF[1],P.fF,L.fa);
   const wk=p.wk,fm=fam(wk),wAng=P.fF+P.wF,shooting=(p.swing==='shoot')&&(p.state!=='idle');
@@ -1767,30 +1857,30 @@ function articulatedFighter(p){
   if(fall>0){const points=[hipF,hipB,kneeF,kneeB,footF,footB,toeF,toeB,waist,ch,nk,elF,elB,haF,haB];const ry=q=>q[0]*Math.sin(rotation)+q[1]*Math.cos(rotation);const bottom=Math.max(...points.map(q=>ry(q)+lw*.5),ry(hd)+L.hr);ctx.translate(-fall*H*.12,-bottom*fall);ctx.rotate(rotation);}
   const dark='rgba(0,0,0,.35)';
   // back leg + back arm (behind)
-  seg([hipB,kneeB,footB,toeB],lw,col);seg([hipB,kneeB,footB,toeB],lw,dark);
-  if(!twoHand){seg([shB,elB,haB],lw,col);seg([shB,elB,haB],lw,dark);}
+  if(shaped){modelLimb(m,hipB,kneeB,footB,'leg',true);modelBoot(m,footB,toeB,true);if(!twoHand){modelShoulder(m,shB,true);modelLimb(m,shB,elB,haB,'arm',true);}}
+  else{seg([hipB,kneeB,footB,toeB],lw,col);seg([hipB,kneeB,footB,toeB],lw,dark);if(!twoHand){seg([shB,elB,haB],lw,col);seg([shB,elB,haB],lw,dark);}}
   if(!p.down&&!shooting&&!twoHand&&p.ws.length>1&&!p.cfg){const o=p.ws[0]===wk?p.ws[1]:p.ws[0];drawWeapon(o,haB[0],haB[1],P.fB+.35,s);}
   if(!p.down&&!shooting&&wk==='blades')drawWeapon('blades',haB[0],haB[1],P.fB+.35,s);
   // torso, head
-  seg([hipB,hipF],lw*1.2,col);seg([[hipX,hipY],waist,ch],lw*1.45,col);seg([shB,shF],lw*1.15,col);seg([ch,nk],lw,col);
-  ctx.fillStyle=col;ctx.beginPath();ctx.arc(hd[0],hd[1],L.hr,0,7);ctx.fill();
+  if(shaped){modelTorso(m,[hipX,hipY],waist,ch,nk);modelHead(m,hd,ha,L.hr*1.02,T-p.hurtAt<.12);}
+  else{seg([hipB,hipF],lw*1.2,col);seg([[hipX,hipY],waist,ch],lw*1.45,col);seg([shB,shF],lw*1.15,col);seg([ch,nk],lw,col);ctx.fillStyle=col;ctx.beginPath();ctx.arc(hd[0],hd[1],L.hr,0,7);ctx.fill();}
   if(p.d.id==='b-gnome'){ctx.fillStyle='#b8862b';ctx.beginPath();ctx.moveTo(hd[0]-L.hr*1.1,hd[1]-L.hr*.3);ctx.lineTo(hd[0]+L.hr*.2,hd[1]-L.hr*2.6);ctx.lineTo(hd[0]+L.hr*1.2,hd[1]-L.hr*.3);ctx.fill();ctx.fillStyle='#e8d48a';ctx.fillRect(hd[0]-L.hr*1.2,hd[1]-L.hr*.5,L.hr*2.4,L.hr*.35);}
   else if(p.d.id==='b-golem'){ctx.fillStyle=col;ctx.fillRect(hd[0]-L.hr*1.1,hd[1]-L.hr*1.1,L.hr*2.2,L.hr*2);ctx.fillStyle='#ffb347';ctx.fillRect(hd[0]+L.hr*.1,hd[1]-L.hr*.4,L.hr*.6,L.hr*.25);}
-  else if(wk==='claws'||p.sz>1.35||p.d.id==='b-varn'){ctx.beginPath();ctx.moveTo(hd[0]+L.hr*.2,hd[1]-L.hr*.8);ctx.lineTo(hd[0]-L.hr*.1,hd[1]-L.hr*1.9);ctx.lineTo(hd[0]-L.hr*.6,hd[1]-L.hr*.7);ctx.fill();}
+  else if(!shaped&&(wk==='claws'||p.sz>1.35||p.d.id==='b-varn')){ctx.beginPath();ctx.moveTo(hd[0]+L.hr*.2,hd[1]-L.hr*.8);ctx.lineTo(hd[0]-L.hr*.1,hd[1]-L.hr*1.9);ctx.lineTo(hd[0]-L.hr*.6,hd[1]-L.hr*.7);ctx.fill();}
   // front leg
-  seg([hipF,kneeF,footF,toeF],lw,col);
+  if(shaped){modelLimb(m,hipF,kneeF,footF,'leg',false);modelBoot(m,footF,toeF,false);}
+  else seg([hipF,kneeF,footF,toeF],lw,col);
   // weapon then front arm (two-hand: back arm over weapon)
   if(!p.down){
     if(p.swing==='cast'&&p.state==='wind'){const g=1-p.t/Math.max(.01,p.wdur),c=p.castCol||'#c48bff';ctx.globalAlpha=.35;ctx.fillStyle=c;ctx.beginPath();ctx.arc(haF[0],haF[1],(5+g*9)*s,0,7);ctx.fill();ctx.globalAlpha=1;ctx.beginPath();ctx.arc(haF[0],haF[1],(2+g*3)*s,0,7);ctx.fill();}
     if(shooting)drawGun(haF[0],haF[1],P.fF,s);
     else drawWeapon(wk,haF[0],haF[1],wAng,s,p.sp&&p.state==='wind');
   }
-  if(twoHand)seg([shB,elB,haB],lw,col);
-  seg([shF,elF,haF],lw,col);
-  ctx.fillStyle=col;[haF,haB].forEach(h=>{ctx.beginPath();ctx.arc(h[0],h[1],lw*.75,0,7);ctx.fill();});
+  if(shaped){if(twoHand){modelShoulder(m,shB,true);modelLimb(m,shB,elB,haB,'arm',true);}modelHand(m,haB,elB,true);modelShoulder(m,shF,false);modelLimb(m,shF,elF,haF,'arm',false);modelHand(m,haF,elF,false,wk==='fists'&&p.state==='idle');}
+  else{if(twoHand)seg([shB,elB,haB],lw,col);seg([shF,elF,haF],lw,col);ctx.fillStyle=col;[haF,haB].forEach(h=>{ctx.beginPath();ctx.arc(h[0],h[1],lw*.75,0,7);ctx.fill();});}
   if(p.condition){const spots={head:hd,torso:waist,armF:elF,armB:elB,legF:kneeF,legB:kneeB};for(const k of DAMAGE_ZONES){const level=p.condition[k];if(level){const p0=spots[k];jointMark(p0[0],p0[1],Math.max(2,lw*.85),['','#ecc06d','#d87c4b','#a64640'][level]);if(cuesOn()){ctx.strokeStyle=['','#ecc06d','#d87c4b','#a64640'][level];ctx.lineWidth=1;ctx.beginPath();ctx.arc(p0[0],p0[1],Math.max(4,lw*1.35),0,Math.PI*2);ctx.stroke();}}}}
   // A small joint highlight helps the limbs read at arena scale.
-  if(!p.down){for(const [q,k] of [[kneeF,'legF'],[elF,'armF'],[footF,'legF']])if(!injuryLevel(p,k))jointMark(q[0],q[1],Math.max(.8,lw*.43),col);}
+  if(!p.down&&!shaped){for(const [q,k] of [[kneeF,'legF'],[elF,'armF'],[footF,'legF']])if(!injuryLevel(p,k))jointMark(q[0],q[1],Math.max(.8,lw*.43),col);}
   ctx.restore();
 }
 function drawBeast(p,T){
@@ -1922,6 +2012,7 @@ const freshMap=()=>{CURMAP=genMap($('ground').value);MAP=CURMAP;size();};
 const clsVal=(sel,f)=>$(sel).value==='@built'?f.cls:$(sel).value;
 $('go').addEventListener('click',start);
 $('articulate').addEventListener('change',render);
+$('anatomical').addEventListener('change',render);
 $('readability').addEventListener('change',render);
 $('physical').addEventListener('change',changed);
 $('pause').addEventListener('click',()=>{if(!running)return;paused=!paused;$('pause').textContent=paused?'Resume':'Pause';});
