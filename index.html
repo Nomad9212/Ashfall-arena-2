@@ -29,7 +29,7 @@ header p{margin:4px 0 0;color:var(--dim);font-size:15px}
 </style>
 <header class="wrap">
   <h1>The Crucible · fight simulator</h1>
-  <small style="color:var(--gold)">CURRENT BUILD · Weapon Grip 02</small>
+  <small style="color:var(--gold)">CURRENT BUILD · Weapon Motion 03</small>
   <p>Ashmere · Year 755. Put two fighters in, ring the bell, and let their stats fight it out.</p>
 </header>
 
@@ -124,7 +124,7 @@ canvas{display:block;width:100%;height:auto;aspect-ratio:16/10}
     <div class="controls">
       <label class="tog"><input type="checkbox" id="styleMotion" checked> Discipline motion</label>
       <label class="tog"><input type="checkbox" id="expandedStrikes" checked> Expanded strike animation</label>
-      <label class="tog"><input type="checkbox" id="weaponFlow" checked> Fluid weapon animation</label>
+      <label class="tog"><input type="checkbox" id="weaponFlow" checked> Fluid weapon animation &amp; carriage</label>
       <label class="tog"><input type="checkbox" id="weaponExchange" checked> Weapon exchange effects</label>
     </div>
     <button type="button" id="backArena" style="margin:4px 0 12px">Back to arena setup</button>
@@ -2303,6 +2303,65 @@ function weaponFlowPose(p,g,P,v){
  if(rec){const carry=a*v.follow;out.wF+=(P.wF-g.wF)*carry*.35;out.lean+=(P.lean-g.lean)*carry*.20;}
  return out;
 }
+/* AA-C28: cosmetic weapon carriage, locomotion and follow-through.
+   Uses observed movement only; never changes combat speed or recovery time. */
+const WEAPON_CARRIAGE={
+ knife:      {guard:[1.10,-.92,-.28,1.32,-1.15],carry:[.95,-.64,-.25,1.30,-.93],mass:.44,swing:.85,bob:.75,settle:.11},
+ short:      {guard:[1.02,-.75,-.32,1.32,-1.02],carry:[.92,-.48,-.34,1.30,-.87],mass:.50,swing:.76,bob:.72,settle:.12},
+ shortsword: {guard:[.91,-.38,-.65,1.30,-.85],carry:[.98,.05,-.91,1.34,-.62],mass:.65,swing:.63,bob:.68,settle:.15},
+ sword:      {guard:[.83,-.27,-.77,1.25,-.83],carry:[.91,.15,-1.0,1.31,-.64],mass:.78,swing:.55,bob:.62,settle:.18},
+ thrust:     {guard:[.67,-.18,-.12,1.25,-.70],carry:[.88,-.12,-.34,1.30,-.66],mass:.67,swing:.37,bob:.55,settle:.14},
+ blades:     {guard:[.98,-.62,-.42,1.12,-.73],carry:[.91,-.26,-.48,1.06,-.28],mass:.69,swing:.72,bob:.68,settle:.16},
+ bladeside:  {guard:[.96,-.70,-.35,1.25,-.88],carry:[.94,-.30,-.45,1.25,-.68],mass:.62,swing:.72,bob:.69,settle:.15},
+ greatsword: {guard:[.72,-.46,-.96,1.15,-.60],carry:[.94,-.22,-1.12,1.12,-.52],mass:1.12,swing:.26,bob:.42,settle:.29},
+ heavy:      {guard:[1.04,-.16,-.75,1.22,-.39],carry:[1.12,.04,-.55,1.25,-.30],mass:1.25,swing:.18,bob:.38,settle:.35},
+ axe:        {guard:[.89,-.20,-1.00,1.16,-.46],carry:[.99,-.06,-.63,1.18,-.43],mass:1.18,swing:.22,bob:.43,settle:.32},
+ spear:      {guard:[.82,.12,-.18,1.15,-.36],carry:[.96,.16,-.36,1.20,-.29],mass:.76,swing:.16,bob:.40,settle:.20},
+ polesword:  {guard:[.83,-.08,-.49,1.15,-.42],carry:[1.02,.08,-.63,1.22,-.32],mass:1.04,swing:.19,bob:.39,settle:.27},
+ chain:      {guard:[1.14,.27,.15,1.25,-.72],carry:[1.15,.47,.12,1.28,-.58],mass:.83,swing:.48,bob:.65,settle:.23},
+ claws:      {guard:[1.04,-.74,-.11,1.18,-.87],carry:[.98,-.43,-.08,1.13,-.56],mass:.48,swing:.79,bob:.74,settle:.12}
+};
+const weaponMotionCache=new WeakMap(),CARRY_KEYS=['uF','fF','wF','uB','fB'];
+function carriageProfile(p){return weaponFlowProfile(p)?WEAPON_CARRIAGE[p.wk]||null:null;}
+function weaponMotionSample(p,T,H,profile){
+ let v=weaponMotionCache.get(p);
+ if(!v||v.wk!==p.wk||T<v.t){v={wk:p.wk,t:T,x:p.x,y:p.y,speed:0,state:p.state,settleAt:-99,sign:1};weaponMotionCache.set(p,v);}
+ const dt=T-v.t;
+ if(dt>0){
+  const speed=Math.hypot(p.x-v.x,p.y-v.y)/Math.max(.001,dt*H);
+  const a=1-Math.exp(-Math.min(.2,dt)*10);
+  v.speed+=(Math.min(4,speed)-v.speed)*a;
+  if(p.state==='idle'&&v.state==='rec'){v.settleAt=T;v.sign=p.swing==='backslash'?-1:1;}
+  if(p.state!=='idle'||p.grapple||p.retrieving||p.down||p.stun>.05)v.settleAt=-99;
+  v.t=T;v.x=p.x;v.y=p.y;v.state=p.state;
+ }
+ return {pace:p.mv?Math.max(.12,Math.min(1,(v.speed-.24)/1.45)):0,run:p.mv?Math.max(0,Math.min(1,(v.speed-.95)/.95)):0,settle:p.state==='idle'?Math.max(0,1-(T-v.settleAt)/profile.settle):0,sign:v.sign};
+}
+function blendWeaponCarriage(g,p,T,c,m){
+ // Keep weapon geometry independent from empty-hand discipline poses.
+ const out={...g},phase=p.walk||0,step=Math.sin(phase),bob=Math.cos(phase*2);
+ const back=p.mode==='back'||p.mode==='kite',orbit=p.mode==='orbit'||p.mode==='cover';
+ const pace=m.pace,run=back||orbit?0:m.run,carry=pace*(back?.36:orbit?.58:.82);
+ for(let i=0;i<CARRY_KEYS.length;i++){const k=CARRY_KEYS[i],guard=c.guard[i],target=guard+(c.carry[i]-guard)*carry;out[k]=g[k]+(target-g[k])*.88;}
+ // Running is a more compact silhouette, not a change to world movement.
+ out.lean+=(back?-.045:orbit?.018:.052)*pace*c.mass+run*.055*c.mass;
+ out.crouch+=pace*.012*c.mass+run*.012*c.mass;
+ out.uF+=step*pace*.15*c.swing;out.fF-=step*pace*.09*c.swing;out.wF+=bob*pace*.055*c.bob;
+ out.uB-=step*pace*.17*c.swing;out.fB+=step*pace*.065*c.swing;
+ out.head+=bob*.013*pace*c.bob;out.dx+=step*.55*pace*c.bob;
+ out.uF+=run*.12;out.fF-=run*.10;out.uB+=run*.10;
+ if(m.settle>0&&!p.mv){const q=m.settle*Math.sin(Math.PI*(1-m.settle));out.wF+=m.sign*q*.25*c.mass;out.lean+=q*.075*c.mass;out.uF+=q*.085*c.mass;}
+ return out;
+}
+function weaponRecoveryPose(P,p,c){
+ if(p.state!=='rec'||!['slash','backslash','overhead','thrust'].includes(p.swing))return P;
+ const q=Math.max(0,Math.min(1,1-p.t/.16)),wave=Math.sin(Math.PI*q),sign=p.swing==='backslash'?-1:1;
+ const out={...P},heavy=c.mass,linear=p.swing==='thrust';
+ out.lean+=wave*.085*heavy;out.dx+=wave*.65*heavy;
+ out.wF+=sign*wave*(linear?.07:.25)*heavy;
+ out.uF+=wave*.09*heavy;out.uB+=wave*.055*heavy;
+ return out;
+}
 function poseOf(p,T){
   let g=guardPose(p);
   // Distinct heavy-weapon silhouettes instead of an empty-hand guard.
@@ -2319,6 +2378,11 @@ function poseOf(p,T){
   }
   const style=stylePresentation(p);if(signature&&!p.down&&p.state==='idle'){disciplineIdle(g,p,T,signature);}
   else if(style&&!p.down&&p.state==='idle'){const motion=DISCIPLINES[style.id].motion;if(motion==='bounce'){g.crouch+=Math.sin(T*8+p.seed)*.018;g.head+=Math.sin(T*5+p.seed)*.07;}else if(motion==='low'){g.lean+=Math.sin(T*3+p.seed)*.035;}}
+  const carriage=carriageProfile(p);
+  if(carriage){
+    const motion=weaponMotionSample(p,T,Math.max(1,visualHeight(p)),carriage);
+    g=blendWeaponCarriage(g,p,T,carriage,motion);
+  }
   let P=g;
   if(p.state==='wind'||p.state==='rec'){
     const expanded=expandedStrikePose(p,g,T);
@@ -2328,6 +2392,7 @@ function poseOf(p,T){
       else P=lerpP(Sp,g,ease(1-p.t/.16));}
   }
   if(weaponFlow&&(p.state==='wind'||p.state==='rec')&&['slash','backslash','overhead','thrust'].includes(p.swing))P=weaponFlowPose(p,g,P,weaponFlow);
+  if(carriage)P=weaponRecoveryPose(P,p,carriage);
   const blend=(o,w)=>{if(w>0)P=lerpP(P,withP(P,o),Math.min(1,w));};
   if(p.gassed)blend(OVER.gassed,.7);
   if(p.stun>.25)blend(OVER.stagger,Math.min(1,p.stun*2));
@@ -2461,13 +2526,16 @@ const visualPoseCache=new WeakMap();
 const animClamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
 function articulatedPose(p,T,H){
   const target=poseOf(p,T),walking=p.mv&&p.state==='idle'&&!p.down;
-  const signature=motionSignature(p);
+  const signature=motionSignature(p),carriage=carriageProfile(p);
   let v=visualPoseCache.get(p);
   if(!v){v={time:T,x:p.x,y:p.y,pose:target,gait:0,dir:1,vx:0,vy:0,phase:0,face:p.f||1,turn:1,turning:false,feet:null};visualPoseCache.set(p,v);}
   const dt=animClamp(T-v.time,0,.22),dx=p.x-v.x,dy=p.y-v.y,d=Math.hypot(dx,dy);
   const active=walking&&d<H*.9;
   if(dt>0){
-    const wp=weaponFlowProfile(p),linked=exchangesOn()&&wp&&v.lastState==='rec'&&p.state==='wind'&&v.lastWeapon===p.wk,blend=1-Math.exp(-dt*(wp?wp.rate*(linked?.65:1):20)),gaitBlend=1-Math.exp(-dt*12);
+    const wp=weaponFlowProfile(p),linked=exchangesOn()&&wp&&v.lastState==='rec'&&p.state==='wind'&&v.lastWeapon===p.wk;
+    const settling=carriage&&p.state==='idle'&&v.lastWeapon===p.wk;
+    const rate=wp?wp.rate*(linked?.65:settling?Math.max(.70,1.15-carriage.mass*.25):1):20;
+    const blend=1-Math.exp(-dt*rate),gaitBlend=1-Math.exp(-dt*12);
     v.pose=lerpP(v.pose,target,blend);
     v.vx+=(animClamp(dx/dt,-H*5,H*5)-v.vx)*gaitBlend;
     v.vy+=(animClamp(dy/dt,-H*5,H*5)-v.vy)*gaitBlend;
@@ -2488,9 +2556,10 @@ function articulatedPose(p,T,H){
   const gait=v.gait*(p.state==='idle'&&!p.down?1:0)*conditionModifiers(p).move,turn=p.down?1:v.turn,face=p.down?p.f:v.face;
   const lateral=animClamp(v.vx*face/(H*2),-1,1),weight=Math.cos(v.phase*2*PI)*gait;
   P.lean+=breath*.018*(1-gait)+lateral*.085*gait;P.head-=breath*.025+weight*.035;
-  P.dx+=weight*.65;P.uF+=weight*.045;P.uB-=weight*.045;
-  if(walking){const phase=v.phase*2*PI,quick=animClamp(Math.hypot(v.vx,v.vy)/(H*1.8));if(p.retrieving){P.lean+=.12*quick;P.uF+=Math.sin(phase)*.25*gait;P.uB-=Math.sin(phase)*.25*gait;}else if(p.mode==='back'||p.mode==='kite'){P.lean-=.085*gait;P.head+=.07*gait;}else if(p.mode==='orbit'||p.mode==='cover'){P.lean+=.045*Math.sin(phase)*gait;P.uB+=.09*gait;}else{P.lean+=.09*quick*gait;P.uF+=Math.sin(phase)*.12*gait;P.uB-=Math.sin(phase)*.12*gait;}}
-  if(signature&&walking&&!p.grapple&&!p.retrieving){const q=v.phase*2*PI;P.head+=Math.sin(q)*.04*signature.sway*gait;P.lean+=Math.cos(q)*.065*signature.sway*gait;P.uF+=Math.sin(q)*.055*signature.sway*gait;P.uB-=Math.sin(q)*.055*signature.sway*gait;}
+  const armSwing=carriage?carriage.swing:1;
+  P.dx+=weight*.65;P.uF+=weight*.045*armSwing;P.uB-=weight*.045*armSwing;
+  if(walking){const phase=v.phase*2*PI,quick=animClamp(Math.hypot(v.vx,v.vy)/(H*1.8));if(p.retrieving){P.lean+=.12*quick;P.uF+=Math.sin(phase)*.25*gait;P.uB-=Math.sin(phase)*.25*gait;}else if(p.mode==='back'||p.mode==='kite'){P.lean-=.085*gait;P.head+=.07*gait;}else if(p.mode==='orbit'||p.mode==='cover'){P.lean+=.045*Math.sin(phase)*gait;P.uB+=.09*gait;}else{P.lean+=.09*quick*gait;P.uF+=Math.sin(phase)*.12*gait*armSwing;P.uB-=Math.sin(phase)*.12*gait*armSwing;}}
+  if(signature&&walking&&!p.grapple&&!p.retrieving){const q=v.phase*2*PI;P.head+=Math.sin(q)*.04*signature.sway*gait;P.lean+=Math.cos(q)*.065*signature.sway*gait;P.uF+=Math.sin(q)*.055*signature.sway*gait*armSwing;P.uB-=Math.sin(q)*.055*signature.sway*gait*armSwing;}
   return {P,gait,dir:v.dir,face,turn,weight,v,dt,signature};
 }
 // Plant/support feet in world coordinates. Swing targets advance only during a step.
