@@ -29,7 +29,7 @@ header p{margin:4px 0 0;color:var(--dim);font-size:15px}
 </style>
 <header class="wrap">
   <h1>The Crucible · fight simulator</h1>
-  <small style="color:var(--gold)">CURRENT BUILD · Weapon Flow 01</small>
+  <small style="color:var(--gold)">CURRENT BUILD · Weapon Exchanges 01</small>
   <p>Ashmere · Year 755. Put two fighters in, ring the bell, and let their stats fight it out.</p>
 </header>
 
@@ -85,6 +85,7 @@ canvas{display:block;width:100%;height:auto;aspect-ratio:16/10}
       <label class="tog"><input type="checkbox" id="styleMotion" checked> Discipline motion</label>
       <label class="tog"><input type="checkbox" id="expandedStrikes" checked> Expanded strike animation</label>
       <label class="tog"><input type="checkbox" id="weaponFlow" checked> Fluid weapon animation</label>
+      <label class="tog"><input type="checkbox" id="weaponExchange" checked> Weapon exchange effects</label>
     </div>
     <button type="button" id="backArena" style="margin:4px 0 12px">Back to arena setup</button>
   </section>
@@ -1117,6 +1118,7 @@ function resolve(me,op,m,isCounter){
     m.log(act?(ranged?`${A_}'s ${act.n} misses ${B_}.`:`${B_} reads the ${act.n} and isn't there.`):pick(MISS).replace(/\{A\}/g,A_).replace(/\{B\}/g,B_),me.side);
     m.fx('dust',op);op.dodgeAt=m.time;op.dodgeK=Math.random()<.5?'duck':'lean';
     if(!ranged&&op.A>=7&&!op.down&&Math.random()<.35){op.dodgeK='hop';op.hopAt=m.time;op.hopDur=.32;op.kx=(op.x>=me.x?1:-1)*30;}
+    if(!ranged&&!op.down)m.fx('meleeMiss',op,0,me,{dodge:op.dodgeK});
     if(sp){me.mana-=Math.ceil(me.spCost/2);me.sp=false;}
     if(swap&&!op.down)m.log(`The transition leaves a window, and ${B_} sees it.`,op.side);
     if(!isCounter&&!ranged&&op.state==='idle'&&!op.down&&op.stun<=0&&Math.random()<os[3]*.025+op.kit.counter*.04+(me.window>0?.15:0)){
@@ -1543,15 +1545,36 @@ function noteCue(kind,p,dmg,src,extra){
     if(extra.event==='injury')c.injury=e;
   }
 }
+// AA-C20: outcome-driven fictional animation, not an additional combat rule.
+const exchangeCache=new WeakMap();
+function exchangesOn(){return $('weaponExchange').checked&&$('weaponFlow').checked;}
+function rigidWeapon(p){return !!p&&!p.d?.beast&&['knife','short','shortsword','sword','thrust','blades','bladeside','greatsword','heavy','axe','spear','polesword'].includes(p.wk);}
+function noteWeaponExchange(p,src,extra){
+ if(!exchangesOn()||!rigidWeapon(p)||!rigidWeapon(src)||p.down||p.grapple||extra?.dodge==='hop')return;
+ // The original engine recorded a miss, not a successful parry. This
+ // provides a brief defensive flourish without changing its outcome.
+ exchangeCache.set(p,{at:cueClock,other:src,wk:p.wk,srcWk:src.wk});
+}
+function exchangeEnvelope(p){
+ const e=exchangeCache.get(p);
+ return exchangesOn()&&e&&e.wk===p.wk&&!p.down&&!p.grapple&&!p.retrieving&&p.state==='idle'?cueEnvelope(e,.27):0;
+}
+function blendExchange(p,P){
+ const q=exchangeEnvelope(p);if(!q)return;
+ // A compact silhouette accent layered onto the existing dodge pose.
+ const a=Math.sin(Math.PI*Math.min(1,q))*.30;
+ P.wF+=a;P.uF-=a*.35;P.uB+=a*.22;P.head-=a*.12;
+}
 function cuePose(p,P,face){
   if(!cuesOn()||p.down)return {recoil:0,pick:0};
   const c=cueCache.get(p)||{},hit=cueEnvelope(c.hit,c.hit&&c.hit.crit?.46:.27),drop=cueEnvelope(c.drop,.60),pick=cueEnvelope(c.pickup,.52),inj=cueEnvelope(c.injury,.75);
   const k=hit*(c.hit&&c.hit.crit?1.25:1)*(c.hit?c.hit.strength:0);
   P.lean-=k*.32;P.head-=k*.30;P.dx-=k*3;
-  if(drop){P.uF+=(.2-P.uF)*drop*.85;P.fF+=(.5-P.fF)*drop*.8;P.uB+=(.8-P.uB)*drop*.4;P.lean-=drop*.14;}
+  if(drop){P.uF+=(.2-P.uF)*drop*.85;P.fF+=(.5-P.fF)*drop*.8;P.uB+=(.8-P.uB)*drop*.4;P.lean-=drop*.14;if(exchangesOn()){const q=Math.sin(Math.PI*drop);P.wF+=q*.38;P.head-=q*.16;P.uB+=q*.18;}}
   const bend=pick?Math.sin(Math.PI*pick):0;
   P.lean+=bend*.72;P.uF+=(1.35-P.uF)*bend;P.fF+=(1.48-P.fF)*bend;
   if(inj&&c.injury){const z=c.injury.zone;if(z==='head')P.head+=Math.sin(cueClock*19)*inj*.28;else if(z==='torso')P.lean+=inj*.2;else if(z==='armF')P.fF+=(1.45-P.fF)*inj*.65;else if(z==='armB')P.fB+=(1.45-P.fB)*inj*.65;else P.lean+=inj*.12;}
+  blendExchange(p,P);
   return {recoil:k*(c.hit?c.hit.dir:face),pick:bend};
 }
 function cueLabel(text,x,y,color,alpha=1,size=12){
@@ -1615,6 +1638,7 @@ function elemCol(n,src){
 function callout(p,text,c){const n=parts.filter(q=>q.text&&q.who===p&&q.life>.5).length;parts.push({text,who:p,x:p.x,y:p.y-visualHeight(p)-6-n*15,life:1.3,c});}
 function handPos(p){const H=visualHeight(p);return [p.x+p.f*H*.36,p.y-H*.62];}
 function addFx(kind,p,dmg,src,extra){
+  if(kind==='meleeMiss'){noteWeaponExchange(p,src,extra);return;}
   noteCue(kind,p,dmg,src,extra);
   noteArcadeImpact(kind,p,dmg,extra);
   const hy=p.y-visualHeight(p)*.52;
@@ -1745,8 +1769,9 @@ function drawOb(o,fs){
   }
 }
 function render(){
+  exchangeSegments=[];
   const preview=!match&&previewMatch;if(preview)match=preview;
-  try{renderArena();}catch(e){running=false;$('matchupStatus').textContent='Arena rendering stopped: '+(e&&e.message||String(e));console.error(e);}finally{if(preview)match=null;}
+  try{renderArena();drawExchangeSparks();}catch(e){running=false;$('matchupStatus').textContent='Arena rendering stopped: '+(e&&e.message||String(e));console.error(e);}finally{if(preview)match=null;}
 }
 function renderArena(){
   const useArcade=viewMode==='arcade'&&match&&match.f.length===2&&Number($('cntB').value)<=1;
@@ -2150,9 +2175,51 @@ function visualWeaponGrip(shF,shB,front,ang,back,L){
  const a=ik(...shF,...grip,L.ua,L.fa),b=ik(...shB,...rear,L.ua,L.fa);
  return {elF:a[0],haF:a[1],elB:b[0],haB:b[1]};
 }
+// Track the actual projected drawing segments, not inferred hitboxes.
+// Overlapping visible weapon strokes produce cosmetic sparks only.
+let exchangeSegments=[];
+const exchangePairCache=new WeakMap(),weaponFinish=new WeakMap();
+function noteWeaponSegment(p,h,a,s){
+ if(!exchangesOn()||!rigidWeapon(p)||p.down||p.grapple||p.fled||typeof ctx.getTransform!=='function')return;
+ const t=ctx.getTransform();if(!t||![t.a,t.b,t.c,t.d,t.e,t.f].every(Number.isFinite))return;
+ const len=W[p.wk].len*s*(p.wk==='spear'?.72:p.wk==='polesword'?.75:.92);
+ const map=(x,y)=>[t.a*x+t.c*y+t.e,t.b*x+t.d*y+t.f];
+ exchangeSegments.push({p,a:map(h[0],h[1]),b:map(h[0]+Math.cos(a)*len,h[1]+Math.sin(a)*len),active:p.state==='wind'||p.state==='rec',wk:p.wk});
+}
+function segmentCross(a,b){
+ const dx=a.b[0]-a.a[0],dy=a.b[1]-a.a[1],ex=b.b[0]-b.a[0],ey=b.b[1]-b.a[1],den=dx*ey-dy*ex;
+ if(Math.abs(den)<1e-7)return null;
+ const x=b.a[0]-a.a[0],y=b.a[1]-a.a[1],u=(x*ey-y*ex)/den,v=(x*dy-y*dx)/den;
+ return u>=.12&&u<=1&&v>=.12&&v<=1?[a.a[0]+u*dx,a.a[1]+u*dy]:null;
+}
+function finishMark(p,wk){
+ const v=weaponFinish.get(p);return v&&v.wk===wk?v.count:0;
+}
+function markFinish(p,wk){weaponFinish.set(p,{wk,count:Math.min(8,finishMark(p,wk)+1)});}
+function drawExchangeSparks(){
+ if(!exchangesOn()||!cuesOn()||!match||match.preview||match.over)return;
+ const hits=[];
+ for(let i=0;i<exchangeSegments.length;i++)for(let j=i+1;j<exchangeSegments.length;j++){
+  const a=exchangeSegments[i],b=exchangeSegments[j];
+  if(a.p.side===b.p.side||(!a.active&&!b.active)||Math.hypot(a.p.x-b.p.x,a.p.y-b.p.y)>Math.max(W[a.wk].r,W[b.wk].r)+24)continue;
+  const point=segmentCross(a,b);if(!point)continue;
+  let pairs=exchangePairCache.get(a.p);if(!pairs){pairs=new WeakMap();exchangePairCache.set(a.p,pairs);}
+  let e=pairs.get(b.p);
+  if(!e||cueClock-e.at>.32){e={at:cueClock};pairs.set(b.p,e);markFinish(a.p,a.wk);markFinish(b.p,b.wk);}
+  const q=Math.max(0,1-(cueClock-e.at)/.14);if(q>0)hits.push({point,q});
+ }
+ if(!hits.length)return;
+ ctx.save();try{ctx.setTransform(1,0,0,1,0,0);
+ for(const {point:[x,y],q} of hits){const unit=Math.max(1,k*dpr);ctx.globalAlpha=q*.8;ctx.strokeStyle='#edcc85';ctx.lineWidth=1.5*unit;
+  for(let i=0;i<6;i++){const a=i*Math.PI/3+cueClock*.2,r=(3+(1-q)*13)*unit;ctx.beginPath();ctx.moveTo(x+Math.cos(a)*2*unit,y+Math.sin(a)*2*unit);ctx.lineTo(x+Math.cos(a)*r,y+Math.sin(a)*r);ctx.stroke();}
+  ctx.globalAlpha=q*.9;ctx.fillStyle='#fff1bf';ctx.beginPath();ctx.arc(x,y,2.3*unit,0,Math.PI*2);ctx.fill();
+ }
+ }finally{ctx.restore();}
+}
 function heldWeapon(p,h,a,s,T,charging){
  const v=weaponFlowProfile(p);
  if(!v){drawWeapon(p.wk,h[0],h[1],a,s,charging);return;}
+ noteWeaponSegment(p,h,a,s);
  const moving=p.state==='wind'||p.state==='rec',q=p.state==='wind'?animClamp(1-p.t/Math.max(.01,p.wdur)):p.state==='rec'?1-animClamp(1-p.t/.16):0;
  if(v.group==='flexible'){
   const len=W[p.wk].len*s,bend=(moving?Math.sin(Math.PI*q)*.66:.24)*Math.sin(T*11+(p.seed||0)),n=10;
@@ -2166,6 +2233,7 @@ function heldWeapon(p,h,a,s,T,charging){
   ctx.save();ctx.globalAlpha*=glow;ctx.strokeStyle='#e0d9c6';ctx.lineWidth=Math.max(.6,s*1.2);ctx.beginPath();const d=p.swing==='backslash'?-.32:.32;ctx.arc(h[0],h[1],tip,a-d,a+d);ctx.stroke();ctx.restore();
  }
  drawWeapon(p.wk,h[0],h[1],a,s,charging);
+ if(exchangesOn()&&rigidWeapon(p)&&finishMark(p,p.wk)>0&&detailedWorld()){const n=finishMark(p,p.wk),len=W[p.wk].len*s*(p.wk==='spear'?.58:p.wk==='polesword'?.60:.78);ctx.save();ctx.translate(h[0],h[1]);ctx.rotate(a);ctx.strokeStyle='rgba(45,44,42,.60)';ctx.lineWidth=Math.max(.25,s*.32);for(let i=0;i<Math.min(3,n);i++){const x=len*(.50+i*.15);ctx.beginPath();ctx.moveTo(x,-s*.55);ctx.lineTo(x+s*.7,s*.30);ctx.stroke();}ctx.restore();}
 }
 function seg(pts,w,c){ctx.strokeStyle=c;ctx.lineWidth=w;ctx.beginPath();ctx.moveTo(pts[0][0],pts[0][1]);for(let i=1;i<pts.length;i++)ctx.lineTo(pts[i][0],pts[i][1]);ctx.stroke();}
 /* Articulation 02: render-only locomotion, world-space foot anchors and turn transitions. */
@@ -2179,7 +2247,7 @@ function articulatedPose(p,T,H){
   const dt=animClamp(T-v.time,0,.22),dx=p.x-v.x,dy=p.y-v.y,d=Math.hypot(dx,dy);
   const active=walking&&d<H*.9;
   if(dt>0){
-    const wp=weaponFlowProfile(p),blend=1-Math.exp(-dt*(wp?wp.rate:20)),gaitBlend=1-Math.exp(-dt*12);
+    const wp=weaponFlowProfile(p),linked=exchangesOn()&&wp&&v.lastState==='rec'&&p.state==='wind'&&v.lastWeapon===p.wk,blend=1-Math.exp(-dt*(wp?wp.rate*(linked?.65:1):20)),gaitBlend=1-Math.exp(-dt*12);
     v.pose=lerpP(v.pose,target,blend);
     v.vx+=(animClamp(dx/dt,-H*5,H*5)-v.vx)*gaitBlend;
     v.vy+=(animClamp(dy/dt,-H*5,H*5)-v.vy)*gaitBlend;
@@ -2195,6 +2263,7 @@ function articulatedPose(p,T,H){
     if(!active||d>H*.6)v.feet=null;
     v.time=T;v.x=p.x;v.y=p.y;
   }
+  v.lastState=p.state;v.lastWeapon=p.wk;
   const P={...v.pose},breath=Math.sin(T*(p.gassed?6.4:3.3)+p.seed);
   const gait=v.gait*(p.state==='idle'&&!p.down?1:0)*conditionModifiers(p).move,turn=p.down?1:v.turn,face=p.down?p.f:v.face;
   const lateral=animClamp(v.vx*face/(H*2),-1,1),weight=Math.cos(v.phase*2*PI)*gait;
@@ -2262,7 +2331,7 @@ function originalFighter(p){
   {const hq=(T-(p.hopAt||-9))/(p.hopDur||.3),k=hq>=0&&hq<1?1-Math.sin(Math.PI*hq)*.4:1;ctx.fillStyle='rgba(0,0,0,.28)';ctx.beginPath();ctx.ellipse(p.x,p.y,16*s*k,5*s*k,0,0,7);ctx.fill();}
   if(p.buffT>0){ctx.fillStyle='rgba(255,90,40,.18)';ctx.beginPath();ctx.ellipse(p.x,p.y-H*.5,H*.42,H*.62,0,0,7);ctx.fill();}
   if(p.wardT>0){ctx.strokeStyle='rgba(159,215,255,.7)';ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(p.x,p.y-H*.5,H*.45,H*.65,0,0,7);ctx.stroke();}
-  const P=poseOf(p,T);
+  const P=poseOf(p,T);blendExchange(p,P);
   const hq=(T-(p.hopAt||-9))/(p.hopDur||.3),lift=hq>=0&&hq<1&&!p.down?Math.sin(Math.PI*hq)*H*.24:0;
   ctx.save();if(p.hidT>.8&&!p.down)ctx.globalAlpha=.5;ctx.translate(p.x,p.y-lift);ctx.scale(p.f,1);
   if(p.down){const a=ease((T-p.downAt)/.45);ctx.translate(-a*H*.12,0);ctx.rotate(-a*1.5);P.lean=-.1*a;P.uF=2.4;P.fF=2.6;P.uB=2.8;P.fB=3;P.head=-.3;}
@@ -2825,6 +2894,7 @@ $('sculpted').addEventListener('change',render);
 $('styleMotion').addEventListener('change',render);
 $('expandedStrikes').addEventListener('change',render);
 $('weaponFlow').addEventListener('change',render);
+$('weaponExchange').addEventListener('change',render);
 function showSetupTab(styles){
  $('panelArena').hidden=styles;$('panelStyles').hidden=!styles;
  $('tabArena').setAttribute('aria-selected',String(!styles));$('tabStyles').setAttribute('aria-selected',String(styles));
