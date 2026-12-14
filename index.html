@@ -29,7 +29,7 @@ header p{margin:4px 0 0;color:var(--dim);font-size:15px}
 </style>
 <header class="wrap">
   <h1>The Crucible · fight simulator</h1>
-  <small style="color:var(--gold)">CURRENT BUILD · Reactive Defense 01</small>
+  <small style="color:var(--gold)">CURRENT BUILD · Connected Exchanges 01</small>
   <p>Ashmere · Year 755. Put two fighters in, ring the bell, and let their stats fight it out.</p>
 </header>
 
@@ -164,12 +164,14 @@ canvas{display:block;width:100%;height:auto;aspect-ratio:16/10}
     <label class="tog"><input type="checkbox" id="dramatic" checked> Dynamic fight rhythm</label>
     <label class="tog"><input type="checkbox" id="interactions" checked> Physical interactions</label>
     <label class="tog"><input type="checkbox" id="reactiveDefense" checked> Reactive defense</label>
+    <label class="tog"><input type="checkbox" id="connectedCombat" checked> Connected exchanges</label>
     <select id="mtype" aria-label="Match type"><option value="filed">Match: gear as filed</option><option value="nomagic">Match: as equipped, no guns or magic</option><option value="condemned">Match: Condemned Slot</option><option value="bare">Match: bare hands</option></select>
   </div>
   <p id="rule" style="color:var(--dim);font-size:14px;margin:-4px 0 12px"></p>
   <p id="matchupStatus" role="status" style="color:var(--gold);font-size:14px;margin:0 0 12px"></p>
   <p id="rhythmStatus" style="color:var(--dim);font-size:14px;margin:0 0 6px"></p>
-  <p id="defenseStatus" style="color:var(--dim);font-size:13px;margin:0 0 12px"></p>
+  <p id="defenseStatus" style="color:var(--dim);font-size:13px;margin:0 0 6px"></p>
+  <p id="flowStatus" style="color:var(--dim);font-size:13px;margin:0 0 12px"></p>
   <details class="card" open style="margin-bottom:12px"><summary style="cursor:pointer;color:var(--gold);font-weight:700">Physical condition</summary><p style="font-size:13px;color:var(--dim);margin:6px 0">Optional fictional injury states and dropped melee equipment. Reset each bout. Critical hits retain their existing damage multiplier.</p><div id="injuryReport" style="font-size:14px;white-space:pre-line" role="status">Ring the bell to inspect fighters.</div></details>
 </main>
 
@@ -749,7 +751,7 @@ function newMatch(dA,dB,opt,hooks){
   const n=Math.max(1,Math.min(30,opt.count|0||1));
   const fs=[mk(dA,0,opt)];
   for(let i=0;i<n;i++){const o=i===0?opt:Object.assign({},opt,{car:[opt.car&&opt.car[0],null]});const f=mk(dB,1,o);f.idx=i;if(n>1)f.nm=`${dB.name} ${i+1}`;fs.push(f);}
-  const m={time:0,over:false,winner:null,draw:false,map,f:fs,n,physical:!!opt.physical,retrieve:!!opt.retrieve,grappling:!!opt.grappling,drama:!!opt.drama&&n===1,interactions:!!opt.interactions&&n===1,reactiveDefense:!!opt.reactiveDefense&&n===1,defenseStats:[{block:0,parry:0,clash:0,interrupt:0},{block:0,parry:0,clash:0,interrupt:0}],rhythm:{side:null,streak:0,at:-99,sequence:0},grapples:[],dropped:[],
+  const m={time:0,over:false,winner:null,draw:false,map,f:fs,n,physical:!!opt.physical,retrieve:!!opt.retrieve,grappling:!!opt.grappling,drama:!!opt.drama&&n===1,interactions:!!opt.interactions&&n===1,reactiveDefense:!!opt.reactiveDefense&&n===1,connected:!!opt.connected&&n===1&&!dA.beast&&!dB.beast,flowStats:[{links:0,replies:0,completed:0},{links:0,replies:0,completed:0}],defenseStats:[{block:0,parry:0,clash:0,interrupt:0},{block:0,parry:0,clash:0,interrupt:0}],rhythm:{side:null,streak:0,at:-99,sequence:0},grapples:[],dropped:[],
     log:(hooks&&hooks.log)||(()=>{}),fx:(hooks&&hooks.fx)||(()=>{})};
   m.f[0].x=map.sp[0][0];m.f[0].y=map.sp[0][1];
   m.f.slice(1).forEach((f,i)=>{const ring=Math.floor((i+1)/7),k=i===0?0:i,a=k*2.4,r=i===0?0:22+ring*22+(i%3)*6;f.x=map.sp[1][0]+Math.cos(a)*r+(map.kind==='field'?20:0)*Math.sign(Math.cos(a));f.y=map.sp[1][1]+Math.sin(a)*r*.6;MAP=map;keepIn(f);});
@@ -868,6 +870,37 @@ function keepIn(p){
 
 /* AA-C21: fictional arcade pacing. Separate, normally resolved actions
    form short bursts, followed by recovery. No automatic damage or hit bonus. */
+/* AA-C26: bounded fictional arcade strings. A linked action is always
+   another ordinary paid attack, not an extra damage event. */
+function clearFlow(p){
+ p.flowUntil=0;p.replyUntil=0;p.flowResult=false;p.flowCount=0;
+}
+function flowEligible(p,m){
+ return m.connected&&!p.down&&!p.d.beast&&!p.grapple&&!p.retrieving&&!p.fleeing&&p.stun<=0&&m.time>=(p.groundUntil||0)&&!p.cfg&&defenseGear(p)!=='other';
+}
+function flowChoice(p,op,m){
+ if(!flowEligible(p,m)||op.down||op.grapple||m.time<(op.groundUntil||0)||p.st/p.stMax<.32||p.rhythmReset||p.rhythmPhase==='recovery'&&m.time<(p.rhythmUntil||0))return null;
+ if(p.replyUntil>m.time&&p.replyTarget===op&&p.replyWeapon===p.wk)return 'reply';
+ if(p.flowUntil>m.time&&p.flowTarget===op&&p.flowWeapon===p.wk&&(p.flowCount||0)<2)return 'link';
+ return null;
+}
+function prepareFlow(p,m){
+ if(!m.connected)return;
+ if(p.flowResult&&flowEligible(p,m)&&(p.flowCount||0)<2&&p.st/p.stMax>=.32&&!(p.rhythmPhase==='recovery'&&m.time<(p.rhythmUntil||0))&&p.flowWeapon===p.wk){
+  p.flowUntil=m.time+.85;p.cd=Math.min(p.cd,.16);
+ }
+ p.flowResult=false;
+}
+function flowBegin(p,op,m,kind){
+ if(!m.connected)return;
+ p.flowActive=kind||null;p.flowResult=false;p.flowUntil=0;p.replyUntil=0;
+ p.flowCount=kind==='link'?(p.flowCount||0)+1:0;
+ if(!kind)return;
+ p.flowAt=m.time;
+ const stat=m.flowStats[p.side];stat[kind==='link'?'links':'replies']++;
+ if(kind==='reply')m.fx('callout',p,0,null,{n:'RESPONSE'});
+ else if(p.flowCount===2)m.fx('callout',p,0,null,{n:'CONNECTED STRING'});
+}
 function rhythmCommit(me,m){
  if(!m.drama)return;
  const now=m.time,st=me.st/Math.max(1,me.stMax);
@@ -927,7 +960,7 @@ function think(me,op,dt,m){
   {const h=MAP&&MAP.obs.length&&!los(me,op);if(h)me.hidT=(me.hidT||0)+dt;else{if((me.hidT||0)>1.2){me.stint=me.hidT;me.unhidAt=m.time;}me.hidT=0;}}
   if(me.state==='wind'&&me.act&&me.act.type==='pounce'){const v=(40+A*9)*3.2*dt;if(d>reachOf(me,me.wk)*.7){me.x+=dx/d*v;me.y+=dy/d*v*.8;keepIn(me);}}
   if(me.state==='wind'){me.t-=dt;if(me.t<=0){resolve(me,op,m,false);me.state='rec';me.t=.16;}return;}
-  if(me.state==='rec'){me.t-=dt;if(me.t<=0){me.state='idle';if(Math.random()<me.bp.retreat+(me.hp/me.max<.3&&me.bp.patience>.5?.3:0))backstep(me,m,.3+Math.random()*.4);rhythmRecover(me,m);}return;}
+  if(me.state==='rec'){me.t-=dt;if(me.t<=0){me.state='idle';if(Math.random()<me.bp.retreat+(me.hp/me.max<.3&&me.bp.patience>.5?.3:0))backstep(me,m,.3+Math.random()*.4);rhythmRecover(me,m);prepareFlow(me,m);}return;}
   if(seekDropped(me,m,dt))return;
   if(m.grappling&&canGrapple(me,m)&&canGrapple(op,m)&&Math.hypot(me.x-op.x,me.y-op.y)<=38*(me.sz+op.sz)*.5&&Math.random()<dt*.85*grappleStyle(me)&&startGrapple(me,op,m))return;
   const stR=me.st/me.stMax;
@@ -1021,13 +1054,16 @@ function think(me,op,dt,m){
   if(!me.cfg&&me.ws.length>1)me.wk=d<reachOf(me,me.ws[0])*.55?me.ws[1]:me.ws[0];
   const w=W[me.wk],cost=8+w.d*.5;
   const inR=d<=reachOf(me,me.wk)&&me.cd<=0&&me.st>=cost&&los(me,op);
+  const flow=inR?flowChoice(me,op,m):null;
   if(inR&&me.holdT===null)me.holdT=Math.random()*me.bp.patience*.8*(me.hp/me.max<.35?.5:1);
   if(inR&&(op.state==='rec'||op.stun>.2))me.holdT=0;
   if(m.drama&&inR&&me.rhythmPhase==='burst'&&m.time-(me.rhythmAt??-99)<3.2)me.holdT=Math.min(me.holdT||0,.12);
   if(inR&&m.n>1&&me.side===1){const busy=m.f.filter(f=>f!==me&&f.side===me.side&&!f.down&&f.tgt===op&&f.state!=='idle').length;if(busy>=2)me.holdT=Math.max(me.holdT||0,.15+Math.random()*.25);}
+  if(flow)me.holdT=0;
   if(inR&&me.holdT>0){me.holdT-=dt;}
   if(inR&&me.holdT<=0){
     me.holdT=null;
+    flowBegin(me,op,m,flow);
     me.swings++;
     if(me.cfg&&me.swings>=me.nextSwap){
       const prevW=me.wk;{let ni;do{ni=Math.floor(Math.random()*me.cfg.length);}while(ni===me.cfgI&&me.cfg.length>1);me.cfgI=ni;}me.wk=me.cfg[me.cfgI];me.swapAtk=true;me.swapTo=me.wk==='fists'?'flamingo':'switch';
@@ -1038,8 +1074,8 @@ function think(me,op,dt,m){
     me.act=null;
     const ready=me.kit.act.filter(a=>a.cd<=0&&/strike|multi|stun|feint|bolt/.test(a.type)&&afford(me,a));
     const sp2=me.lvl>=2&&op.stun>.15?.85:.4+bp.skill;
-    if(ready.length&&Math.random()<sp2){const a=me.lvl>=2&&op.stun>.15?(ready.find(x=>x.type==='strike'||x.type==='multi')||pick(ready)):me.lvl>=2?(ready.find(x=>x.type==='stun'||x.type==='feint')||pick(ready)):pick(ready);pay(me,a);me.act=a;}
-    me.sp=!me.act&&me.mana>=me.spCost&&Math.random()<.2;
+    if(!flow&&ready.length&&Math.random()<sp2){const a=me.lvl>=2&&op.stun>.15?(ready.find(x=>x.type==='strike'||x.type==='multi')||pick(ready)):me.lvl>=2?(ready.find(x=>x.type==='stun'||x.type==='feint')||pick(ready)):pick(ready);pay(me,a);me.act=a;}
+    me.sp=!flow&&!me.act&&me.mana>=me.spCost&&Math.random()<.2;
     if(me.act)m.fx('callout',me,0,null,me.act);else if(me.sp)m.fx('callout',me,0,null,{n:me.d.special||'Mana strike',type:'bolt'});
     me.state='wind';me.ambush=me.lurk&&(me.hidT>1.2||(me.stint>1.2&&m.time-me.unhidAt<.6))&&op.state!=='wind';if(me.ambush){me.stint=0;me.lurk=false;}
     me.t=me.sp?.45:.22/(.7+A*.05);me.swing=swingKind(me);if(me.swapAtk&&me.swapTo){me.swing=me.swapTo;me.t=Math.max(me.t,me.swapTo==='flamingo'?.42:.32);m.fx('callout',me,0,null,{n:me.swapTo==='flamingo'?'The Flamingo':'Stance switch'});me.swapTo=null;}me.wdur=me.t;me.mv=false;
@@ -1176,6 +1212,7 @@ function calc(me,op,kind,mult,sp,act){
 function land(me,op,m,dmg){
   if(m.grappling&&op.grapple)releaseGrapple(op.grapple,m,'interrupt');
   op.hp=snap05(op.hp-dmg);me.dmgDone+=dmg;me.hits++;
+  if(m.connected)clearFlow(op);
   rhythmHit(me,op,m);
   m.lastDmg=m.time;const src=me.src||'melee';me.lg.dmg[src]=(me.lg.dmg[src]||0)+dmg;op.lg.taken[src]=(op.lg.taken[src]||0)+dmg;
   op.hitT=.14;op.hurtAt=m.time;if(!(op.tr&&op.tr.includes('construct'))&&(dmg>op.max*.12||(op.stun<=0&&m.time-(op.hsAt||-9)>.6))){op.stun=Math.max(op.stun,.1+dmg/220);op.hsAt=m.time;}op.kx=me.f*Math.min(40,dmg*.6);
@@ -1225,6 +1262,7 @@ function defensiveOutcome(me,op,m,act,sp,isCounter){
  me.deflectedAt=m.time;me.deflectedKind=outcome;me.sp=false;
  if(outcome==='clash')cancelWind(op,m);
  if(outcome==='parry'){op.cd=Math.min(op.cd,.18);me.cd=Math.max(me.cd,.36);}
+ if(m.connected){clearFlow(me);clearFlow(op);if(flowEligible(op,m)&&op.st/op.stMax>=.32){op.replyUntil=m.time+1.05;op.replyTarget=me;op.replyWeapon=op.wk;if(!op.rhythmReset&&op.state==='idle')op.cd=Math.min(op.cd,.22);}}
  m.defenseStats[op.side][outcome]++;
  m.log(op.nm+(outcome==='clash'?' meets the attack in a clash.':outcome==='parry'?' deflects the attack.':' blocks the attack.')+' No damage.',op.side,true);
  m.fx('defense',op,0,me,{outcome});return true;
@@ -1239,6 +1277,8 @@ function resolve(me,op,m,isCounter){
   if(op.down||m.over)return;
   const [M,,,,,,P,Wl,Mn,F]=me.s,os=op.s,A=me.A,w=W[me.wk];
   const act=isCounter?null:me.act;me.act=null;
+  const flowAction=!isCounter&&m.connected?me.flowActive:null;
+  if(!isCounter&&m.connected){me.flowActive=null;me.flowResult=false;}
   const ranged=act&&(act.type==='bolt'||act.type==='shot');
   const tr=me.tr||[];
   const d=Math.hypot(op.x-me.x,op.y-me.y);
@@ -1297,6 +1337,7 @@ function resolve(me,op,m,isCounter){
   if(land(me,op,m,r.dmg))return;
   if(!ranged)interruptWind(me,op,m,r);
   physicalImpact(me,op,m,r,act);
+  if(m.connected&&!isCounter&&!act&&!sp&&!ranged&&!swap&&!op.down&&flowEligible(me,m)){me.flowResult=true;me.flowTarget=op;me.flowWeapon=me.wk;if(flowAction)m.flowStats[me.side].completed++;}
   if(!ranged)impactFall(op,m,r.dmg,r.crit);
   if(!ranged&&m.n>1&&(/heavy|axe|greatsword|polesword|spear|chain|rend|slam|pincer/.test(me.wk)||(act&&/cleave|whirl|cyclone|sweep|fend|overpower|ground|lacerate|spin/i.test(act.n)))){
     const rr=reachOf(me,me.wk)+8;
@@ -2298,6 +2339,7 @@ function poseOf(p,T){
     if(z>0)blend({lean:-.18,uF:.82,fF:-.42,wF:.25},z*.78);
     if(u>0)blend(OVER.stagger,u*.75);
   }
+  if(match.connected&&!p.down&&!p.grapple&&p.state==='wind'&&p.flowActive){const q=animClamp(1-p.t/Math.max(.01,p.wdur)),arc=Math.sin(Math.PI*q);P.lean+=arc*.085;P.dx+=arc*.65;P.head-=arc*.06;}
   if(match.over&&match.winner===p)blend(OVER.victory,1);
   // crouch bends knees
   const c=P.crouch;P.tF-=c*2.2;P.sF+=c*2.2;P.tB-=c*1.6;P.sB+=c*2.6;
@@ -3047,6 +3089,8 @@ function line(x1,y1,x2,y2,c,w){ctx.strokeStyle=c;ctx.lineWidth=w;ctx.beginPath()
 
 /* ---------- HUD ---------- */
 function setHud(){
+  const fs=$('flowStatus');
+  fs.textContent=!$('connectedCombat').checked?'Connected exchanges disabled':Number($('cntB').value)>1?'Group combat · original exchange rules':match?.connected?match.f.map(p=>{const t=match.flowStats[p.side];return p.nm+': '+t.links+' linked attempts · '+t.replies+' responses · '+t.completed+' landed follow-ups';}).join('  |  '):'Connected exchanges · available in fighter duels';
   const ds=$('defenseStatus');
   if(!$('reactiveDefense').checked)ds.textContent='Reactive defense disabled';
   else if(Number($('cntB').value)>1)ds.textContent='Group combat · original defense';
@@ -3099,7 +3143,7 @@ let careers={};try{careers=JSON.parse(localStorage.getItem(CKEY)||'{}')||{};}cat
 const saveCar=()=>{try{localStorage.setItem(CKEY,JSON.stringify(careers));}catch(e){}};
 const carOf=id=>careers[id]||(careers[id]=newCareer());
 let CURMAP=genMap('arena');
-const opts=()=>{const a=$('selR').value,b=$('selB').value;const fa=byId(a),fb=byId(b);return {physical:$('physical').checked,retrieve:$('retrieve').checked,grappling:$('grapple').checked,drama:$('dramatic').checked,interactions:$('interactions').checked,reactiveDefense:$('reactiveDefense').checked,disciplines:readDisciplines(),weapons:readWeapons(),inB:$('barrier').checked,type:$('mtype').value,cls:[$('clsR').value,$('clsB').value],ground:$('ground').value,count:Math.max(1,Math.min(30,+$('cntB').value||1)),ids:[a,b],car:[fa&&fa.beast?null:carOf(a),fb&&fb.beast?null:carOf(b)]};};
+const opts=()=>{const a=$('selR').value,b=$('selB').value;const fa=byId(a),fb=byId(b);return {physical:$('physical').checked,retrieve:$('retrieve').checked,grappling:$('grapple').checked,drama:$('dramatic').checked,interactions:$('interactions').checked,reactiveDefense:$('reactiveDefense').checked,connected:$('connectedCombat').checked,disciplines:readDisciplines(),weapons:readWeapons(),inB:$('barrier').checked,type:$('mtype').value,cls:[$('clsR').value,$('clsB').value],ground:$('ground').value,count:Math.max(1,Math.min(30,+$('cntB').value||1)),ids:[a,b],car:[fa&&fa.beast?null:carOf(a),fb&&fb.beast?null:carOf(b)]};};
 const freshMap=()=>{CURMAP=genMap($('ground').value);MAP=CURMAP;size();};
 const clsVal=(sel,f)=>$(sel).value==='@built'?f.cls:$(sel).value;
 $('go').addEventListener('click',start);
@@ -3161,7 +3205,7 @@ for(const side of ['R','B']){
   $('sel'+side).addEventListener('change',()=>{syncCorner(side);changed();});
 }$('clsR').addEventListener('change',changed);$('clsB').addEventListener('change',changed);$('cntB').addEventListener('change',changed);$('barrier').addEventListener('change',changed);$('mtype').addEventListener('change',()=>{for(const side of ['R','B']){syncWeapons(side);syncDiscipline(side);}changed();});
 for(const side of ['R','B']){for(const id of ['weapon'+side,'backup'+side])$(id).addEventListener('change',()=>{syncWeapons(side);syncDiscipline(side);changed();});for(const id of ['discipline'+side,'secondary'+side,'skill'+side,'skill2'+side])$(id).addEventListener('change',()=>{syncDiscipline(side);changed();});}
-$('retrieve').addEventListener('change',changed);$('grapple').addEventListener('change',changed);$('dramatic').addEventListener('change',changed);$('interactions').addEventListener('change',changed);$('reactiveDefense').addEventListener('change',changed);$('ground').addEventListener('change',()=>{freshMap();changed();});
+$('retrieve').addEventListener('change',changed);$('grapple').addEventListener('change',changed);$('dramatic').addEventListener('change',changed);$('interactions').addEventListener('change',changed);$('reactiveDefense').addEventListener('change',changed);$('connectedCombat').addEventListener('change',changed);$('ground').addEventListener('change',()=>{freshMap();changed();});
 $('trainBtn').addEventListener('click',()=>{
   const a=byId($('selR').value),b=byId($('selB').value);if(!a||!b)return;
   $('trainOut').textContent='Training…';
