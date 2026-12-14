@@ -29,7 +29,7 @@ header p{margin:4px 0 0;color:var(--dim);font-size:15px}
 </style>
 <header class="wrap">
   <h1>The Crucible · fight simulator</h1>
-  <small style="color:var(--gold)">CURRENT BUILD · Arena Assets 01</small>
+  <small style="color:var(--gold)">CURRENT BUILD · Arcade Showmanship 01</small>
   <p>Ashmere · Year 755. Put two fighters in, ring the bell, and let their stats fight it out.</p>
 </header>
 
@@ -94,7 +94,7 @@ canvas{display:block;width:100%;height:auto;aspect-ratio:16/10}
 
   <div class="view-controls" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0">
     <div class="seg" role="group" aria-label="Viewing mode"><button id="viewArcade" type="button" aria-pressed="false">Classic arcade</button><button id="viewArena" type="button" aria-pressed="true">Arena view</button></div>
-    <small id="viewStatus" style="color:var(--dim)">Full arena camera</small><label class="tog"><input type="checkbox" id="assetTextures" checked> Environment textures</label><small id="assetStatus" role="status" style="color:var(--dim)">Loading environment assets…</small><label class="tog"><input type="checkbox" id="arcadeDetail" checked> Arcade character detail</label>
+    <small id="viewStatus" style="color:var(--dim)">Full arena camera</small><label class="tog"><input type="checkbox" id="assetTextures" checked> Environment textures</label><small id="assetStatus" role="status" style="color:var(--dim)">Loading environment assets…</small><label class="tog"><input type="checkbox" id="arcadeDetail" checked> Arcade character detail</label><label class="tog"><input type="checkbox" id="arcadeShow" checked> Arcade presentation</label><label class="tog"><input type="checkbox" id="arcadeImpact" checked> Impact effects</label>
   </div>
   <div class="stage">
     <canvas id="cv" width="800" height="500" aria-label="Arena view of the fight"></canvas>
@@ -1503,6 +1503,28 @@ let match=null,previewMatch=null,running=false,paused=false,speed=1,last=0,parts
 const logEl=$('log');
 // Independent presentation clock and event cache: no RNG, stats, action timings or movement changes.
 let cueClock=0,cueCache=new WeakMap(),cueDrops=new WeakMap();
+// Real-time presentation state, separate from simulated combat.
+const reducedArcadeMotion=()=>typeof window.matchMedia==='function'&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+let arcadeShow={intro:0,hold:0,impactAt:-99,strength:0,critical:false,owner:null};
+function showmanship(m){return !!(m&&!m.preview&&m.f.length===2&&viewMode==='arcade'&&$('arcadeShow').checked);}
+function impactEnabled(){return $('arcadeImpact').checked&&!reducedArcadeMotion();}
+function resetShowmanship(m){arcadeShow={intro:showmanship(m)?1.25:0,hold:0,impactAt:-99,strength:0,critical:false,owner:m};}
+function noteArcadeImpact(kind,p,dmg,extra){
+ if(!showmanship(match)||!impactEnabled()||arcadeShow.owner!==match||!p||!(kind==='hit'||kind==='blast'))return;
+ const crit=!!extra?.crit,weight=Math.max(.15,Math.min(1,Number(dmg||0)/Math.max(1,p.max)*5));
+ arcadeShow.impactAt=cueClock;arcadeShow.strength=weight;arcadeShow.critical=crit;
+ if(crit||kind==='blast')arcadeShow.hold=Math.max(arcadeShow.hold,crit?.065:.035);
+}
+function presentationBudget(m,real){
+ if(!showmanship(m)||arcadeShow.owner!==m){arcadeShow.intro=0;arcadeShow.hold=0;return real;}
+ const intro=Math.min(real,arcadeShow.intro);arcadeShow.intro-=intro;let budget=real-intro;
+ if(!impactEnabled())arcadeShow.hold=0;
+ const hold=Math.min(budget,arcadeShow.hold);arcadeShow.hold-=hold;return budget-hold;
+}
+function arcadeImpactEnvelope(){
+ if(!showmanship(match)||!impactEnabled()||arcadeShow.owner!==match)return 0;
+ return Math.max(0,1-(cueClock-arcadeShow.impactAt)/.20)*arcadeShow.strength;
+}
 function cuesOn(){return $('readability').checked;}
 function cueState(p){let c=cueCache.get(p);if(!c){c={};cueCache.set(p,c);}return c;}
 function cueEnvelope(e,duration){return e?Math.max(0,Math.min(1,1-(cueClock-e.at)/duration)):0;}
@@ -1593,6 +1615,7 @@ function callout(p,text,c){const n=parts.filter(q=>q.text&&q.who===p&&q.life>.5)
 function handPos(p){const H=visualHeight(p);return [p.x+p.f*H*.36,p.y-H*.62];}
 function addFx(kind,p,dmg,src,extra){
   noteCue(kind,p,dmg,src,extra);
+  noteArcadeImpact(kind,p,dmg,extra);
   const hy=p.y-visualHeight(p)*.52;
   if(kind==='condition'){callout(p,extra.text,'#ffc775');return;}
   if(kind==='hit'||kind==='blast'){
@@ -1640,6 +1663,7 @@ function startBout(){
   logEl.innerHTML='';logN=0;parts=[];stains=[];cueClock=0;cueCache=new WeakMap();cueDrops=new WeakMap();
   freshMap();
   match=newMatch(a,b,Object.assign(opts(),{map:CURMAP}),{log:addLog,fx:addFx});
+  resetShowmanship(match);
   const nB=match.n;addLog(nB>1?`The gate drops. ${a.name} in red; ${nB} ${b.plural||b.name+'s'} come out of the blue gate. ${f2(match.f[0].max)} HP against ${f2(match.f.slice(1).reduce((t,f)=>t+f.max,0))} between them.`:`The gate drops. ${a.name} in red, ${b.name} in blue. ${f2(match.f[0].max)} HP against ${f2(match.f[1].max)}.`,-1,true);
   $('banner').classList.remove('on');
   running=true;paused=false;$('pause').textContent='Pause';$('go').textContent='Restart';
@@ -1652,14 +1676,14 @@ function loop(now,token){
   const real=Math.min(.05,(now-last)/1000);last=now;
   if(!paused){
     cueClock+=real;
-    let dt=real*speed;
-    while(dt>0&&!match.over){const s=Math.min(dt,1/60);step(match,s);dt-=s;}
-    updParts(real*Math.min(speed,2));
+    const budget=presentationBudget(match,real);let dt=budget*speed;
+    while(dt>0&&!match.over){const s=Math.min(dt,1/60);step(match,s);dt-=s;if(showmanship(match)&&arcadeShow.hold>0)break;}
+    updParts(budget*Math.min(speed,2));
   }
   render();setHud();
   if(match.over&&!paused){
-    if(!$('banner').classList.contains('on'))showBanner();
     match.post=(match.post||0)+real;
+    if(!$('banner').classList.contains('on')&&(!showmanship(match)||match.post>=1.10))showBanner();
     if(match.post>2.5&&!parts.length){running=false;render();return;}
   }
   requestAnimationFrame(t=>loop(t,token));
@@ -1828,6 +1852,20 @@ function classicHud(m){
  if(m.preview){ctx.font='800 32px "Barlow Condensed",Impact,sans-serif';ctx.fillStyle='#e6cda0';ctx.fillText('RING THE BELL',400,112);}
  ctx.restore();
 }
+function arcadeTitle(m){
+ if(!showmanship(m)||arcadeShow.owner!==m)return;
+ const intro=arcadeShow.intro,post=m.post||0;
+ let title='',sub='',alpha=1;
+ if(intro>0){title=intro>.43?'THE CRUCIBLE':'FIGHT';sub=intro>.43?m.f[0].nm.toUpperCase()+'  VS  '+m.f[1].nm.toUpperCase():'';alpha=Math.min(1,intro*8);}
+ else if(m.over&&post<1.1){title=m.draw?'DRAW':m.f.some(p=>p.down&&!p.fled)?'BOUT OVER':'TIME / DECISION';sub=m.winner?m.winner.nm.toUpperCase()+' WINS':'NO WINNER';alpha=Math.min(1,(1.1-post)*8);}
+ if(!title)return;
+ ctx.save();ctx.globalAlpha=alpha;
+ ctx.fillStyle='rgba(11,9,12,.76)';ctx.fillRect(0,126,800,100);
+ ctx.strokeStyle='#9d825d';ctx.lineWidth=1;ctx.strokeRect(0,126,800,100);
+ ctx.textAlign='center';ctx.font='900 48px "Barlow Condensed",Impact,sans-serif';ctx.lineWidth=5;ctx.strokeStyle='#201611';ctx.strokeText(title,400,180);ctx.fillStyle='#ecd3a4';ctx.fillText(title,400,180);
+ ctx.font='700 18px "Barlow Condensed",sans-serif';ctx.fillStyle='#cab79b';ctx.fillText(sub,400,207);
+ ctx.restore();
+}
 function renderClassicArcade(){
  const m=match,kind=m.map?.kind||'arena';
  if(!arcadeBg||arcadeBgKey!==kind){
@@ -1835,7 +1873,9 @@ function renderClassicArcade(){
   const g=arcadeBg.getContext('2d');g.setTransform(k*dpr,0,0,k*dpr,0,0);classicBackdrop(g,kind);arcadeBgKey=kind;
  }
  ctx.setTransform(1,0,0,1,0,0);ctx.drawImage(arcadeBg,0,0);ctx.setTransform(k*dpr,0,0,k*dpr,0,0);
- const cam=classicCamera(m);
+ const cam=classicCamera(m),impact=arcadeImpactEnvelope();
+ ctx.save();try{
+ if(impact>0){const q=cueClock*89;ctx.translate(Math.sin(q)*impact*(arcadeShow.critical?7:3.5),Math.cos(q*1.27)*impact*2.8);}
  for(const s of stains){const q=cam.project(s.x,s.y);ctx.fillStyle=s.c;ctx.globalAlpha=.70;ctx.beginPath();ctx.ellipse(q[0],q[1],s.r*cam.zoom*1.4,s.r*cam.zoom*.36,0,0,Math.PI*2);ctx.fill();}
  ctx.globalAlpha=1;
  for(const item of m.dropped||[])classicAt(cam,item.x,item.y,()=>drawDroppedItem(item));
@@ -1850,7 +1890,9 @@ function renderClassicArcade(){
  }
  ctx.globalAlpha=1;
  for(const p of m.f)classicAt(cam,p.x,p.y,()=>drawCombatCue(p));
- classicHud(m);
+ }finally{ctx.restore();}
+ if(impact>0){ctx.save();ctx.globalAlpha=impact*(arcadeShow.critical?.15:.065);ctx.fillStyle='#f1dfb5';ctx.fillRect(0,84,800,416);ctx.restore();}
+ classicHud(m);arcadeTitle(m);
 }
 
 function idleText(){
@@ -2679,6 +2721,8 @@ function setViewMode(mode){
 $('viewArcade').addEventListener('click',()=>setViewMode('arcade'));
 $('viewArena').addEventListener('click',()=>setViewMode('arena'));
 $('arcadeDetail').addEventListener('change',render);
+$('arcadeShow').addEventListener('change',()=>{if(!$('arcadeShow').checked){arcadeShow.intro=0;arcadeShow.hold=0;}render();});
+$('arcadeImpact').addEventListener('change',()=>{if(!$('arcadeImpact').checked)arcadeShow.hold=0;render();});
 $('assetTextures').addEventListener('change',()=>{size();render();refreshAssetStatus();});
 
 $('articulate').addEventListener('change',render);
@@ -2707,7 +2751,7 @@ function refreshPreview(){
   previewMatch=newMatch(a,b,o);previewMatch.preview=true;
 }
 function changed(){
-  running=false;match=null;previewMatch=null;parts=[];stains=[];$('banner').classList.remove('on');$('go').textContent='Ring the bell';
+  running=false;match=null;previewMatch=null;parts=[];stains=[];resetShowmanship(null);$('banner').classList.remove('on');$('go').textContent='Ring the bell';
   updateMatchupStatus();$('rule').textContent=RULES[$('mtype').value];
   try{setHud();tape();refreshPreview();render();}catch(e){$('matchupStatus').textContent='Lineup error: '+(e&&e.message||String(e));console.error(e);}
   $('oddsOut').innerHTML='<p>Runs the same matchup 500 times in an instant and counts who walks out.</p>';
