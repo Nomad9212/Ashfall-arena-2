@@ -82,6 +82,10 @@ header p{font-size:13px;margin:0}
 #arenaSettings .setup-tabs button{font-size:14px}
 @media(max-width:480px){.wrap{padding:0 10px}.hud{gap:6px}.hud .side{padding:5px}.hud .nm{font-size:16px}.hud .nm span:last-child{font-size:12px}.fight-controls #go{font-size:16px}.fight-controls #speed button{min-width:32px}.option-grid{grid-template-columns:minmax(0,1fr)}.menu-section{padding-left:8px;padding-right:8px}.roster-grid{max-height:31vh}.arena-top>button{font-size:13px}}
 </style>
+<style>
+.campaign-launch{margin:4px 0 10px}.campaign-launch button,.story-primary{width:100%;background:linear-gradient(150deg,#8b542d,#473223);border-color:#a67943;color:#fff0d8}
+#storyScreen{max-width:660px;padding-bottom:24px}#storyScreen h2{font-size:clamp(26px,6vw,42px)}#storyScreen h3{margin:12px 0 6px;font-size:18px}#storyScreen h4{margin:12px 0 4px;color:var(--gold)}.story-muted{font-size:13px;color:var(--dim);margin:6px 0}.story-panel{padding:12px}.story-panel>label{display:block;margin-top:8px;font-size:13px;color:var(--dim)}.story-panel>input,.story-panel>select{width:100%;margin-bottom:4px}.story-stat-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.story-stat-grid label{font-size:12px;color:var(--dim)}.story-stat-grid input{display:block;width:100%}.story-budget{padding:8px 0;font-weight:600;color:var(--gold);font-size:14px}.story-primary{margin:8px 0}.story-primary:disabled{opacity:.45;cursor:default}.bracket-line{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px;padding:6px 0;border-bottom:1px solid var(--line);font-size:13px}.bracket-line strong{color:var(--gold)}#storyReset{margin-top:8px}#storyNextInfo{margin:6px 0}.story-panel p{overflow-wrap:anywhere}
+</style>
 </head>
 <body>
 
@@ -155,6 +159,7 @@ canvas{display:block;width:100%;height:auto;aspect-ratio:16/10}
 </style>
 <section id="characterSelect" class="wrap" aria-labelledby="selectTitle">
   <div class="select-heading"><h2 id="selectTitle" tabindex="-1">Choose fighters</h2></div>
+  <div class="campaign-launch"><button type="button" id="storyOpen">Story mode · Crucible tournament</button></div>
   <div class="select-duel">
     <button type="button" class="select-corner r" id="pickRed" aria-pressed="true"><strong>Red corner · 01</strong><canvas id="portraitR" width="320" height="200" aria-hidden="true"></canvas><span class="select-name" id="pickNameR"></span><small id="pickStatsR"></small></button>
     <div class="vs">VS</div>
@@ -167,8 +172,32 @@ canvas{display:block;width:100%;height:auto;aspect-ratio:16/10}
   <div class="select-footer"><button type="button" id="confirmRoster">ENTER THE ARENA</button><button type="button" id="manageRoster" aria-expanded="false" aria-controls="rosterEditor">Manage roster</button></div>
   
 </section>
+<section id="storyScreen" class="wrap" hidden aria-labelledby="storyTitle">
+ <div class="arena-top"><button type="button" id="storyBack">Exhibition arena</button></div>
+ <h2 id="storyTitle">The Crucible: First Blood</h2>
+ <p class="story-muted">Ashmere, 755 A.S. Sixteen unknown fighters enter the Crucible. With a handful of crowns and a name nobody recognizes, you have four fights to earn the title. No magic, no firearms. Every opponent earns their place.</p>
+ <div id="storyCreate" class="menu-section story-panel">
+  <h3>Create your fighter</h3>
+  <label for="storyName">Name</label><input id="storyName" maxlength="48" placeholder="Your fighter's name" autocomplete="off">
+  <div class="story-budget" id="storyPoints" role="status"></div><div id="storyStats" class="story-stat-grid"></div>
+  <p class="story-muted">2–8 per attribute. Mana is unavailable in this martial tournament.</p>
+  <h3>Equipment shop</h3><div class="story-budget" id="storyMoney" role="status"></div>
+  <label for="storyWeapon">Weapon</label><select id="storyWeapon"></select>
+  <label for="storyArmour">Armour</label><select id="storyArmour"></select>
+  <label for="storyDiscipline">Fighting discipline</label><select id="storyDiscipline"></select>
+  <p class="story-muted">Choose one weapon and armour. Your class is assigned by weapon. Unspent crowns are yours to keep.</p>
+  <p id="storyError" role="alert" class="story-muted"></p><button id="storyBegin" type="button" class="story-primary">Enter tournament</button>
+ </div>
+ <div id="storyProgress" hidden class="menu-section story-panel">
+  <h3 id="storyHeadline"></h3><p id="storyNarrative"></p><div class="story-budget" id="storyWallet"></div><div id="storyNextInfo"></div>
+  <button id="storyFight" type="button" class="story-primary">Enter next bout</button>
+  <details class="menu-section" open><summary>Tournament bracket</summary><div id="storyBracket"></div></details>
+  <details class="menu-section"><summary>Fighter record</summary><div id="storyRecord"></div></details>
+  <button id="storyReset" type="button">Start a new tournament</button>
+ </div>
+</section>
 <main class="wrap" id="arenaScreen" hidden>
-  <div class="arena-top"><button type="button" id="returnSelect">Change fighters</button><button type="button" id="nextRecruit">Random opponent</button></div>
+  <div class="arena-top"><button type="button" id="returnSelect">Change fighters</button><button type="button" id="nextRecruit">Random opponent</button><button type="button" id="storyReturn" hidden>Return to tournament</button></div><div id="storyFightStatus" class="story-budget" hidden></div>
   <div class="hud">
     <div class="side r"><div class="nm"><span id="nR"></span><span id="hR"></span></div><div class="bar hp"><i id="bR"></i></div><div class="bar thin st"><i id="sR"></i></div><div class="bar thin mn"><i id="mR"></i></div></div>
     <div class="side b"><div class="nm"><span id="hB"></span><span id="nB"></span></div><div class="bar hp"><i id="bB"></i></div><div class="bar thin st"><i id="sB"></i></div><div class="bar thin mn"><i id="mB"></i></div></div>
@@ -265,7 +294,7 @@ canvas{display:block;width:100%;height:auto;aspect-ratio:16/10}
   <details class="menu-section" open><summary>Fight log</summary>
     <ul id="log"><li>Pick two fighters and ring the bell.</li></ul>
   </details>
-  <details class="menu-section odds"><summary>Simulation &amp; training</summary>
+  <details id="trainingMenu" class="menu-section odds"><summary>Simulation &amp; training</summary>
       <div style="display:flex;flex-wrap:wrap;gap:8px"><button id="oddsBtn">Run 500 fights</button><button id="trainBtn">Train 25 bouts</button><button id="forgetBtn">Forget training</button></div>
       <div id="oddsOut"><p>Runs the same matchup 500 times in an instant and counts who walks out.</p></div>
       <p id="trainOut" style="color:var(--dim);font-size:14px;margin:6px 0 0">Training runs real bouts on the chosen ground and both fighters learn from each one. Odds runs never teach anyone.</p>
@@ -1584,6 +1613,51 @@ function resolve(me,op,m,isCounter){
   me.sp=false;
 }
 
+/* AA-C31: non-canon storyline and actual elimination bracket. */
+const TOUR_POINTS=45,TOUR_CROWNS=100;
+const TOUR_PRICES={fists:0,knuckles:18,short:20,knife:25,daggers:42,shortsword:40,sword:50,blades:68,thrust:65,heavy:48,axe:58,greatsword:72,spear:55,polesword:70,chain:45};
+const TOUR_ARMOUR=[0,25,50,80],TOUR_ROUNDS=['Round of 16','Quarterfinal','Semifinal','Final'],TOUR_PURSES=[15,30,60,150];
+function tournamentBuild(data){
+ const stats=data.stats,weapon=data.weapon,armour=data.armour,name=String(data.name||'').trim(),style=disciplineChoice({id:data.discipline,skill:60});
+ if(!name||name.length>48||!Array.isArray(stats)||stats.length!==10||stats.some((v,i)=>!Number.isInteger(v)||(i===8?v!==0:v<2||v>8))||stats.reduce((a,b)=>a+b,0)!==TOUR_POINTS)throw Error('Enter a name and allocate all 45 points (2–8 per attribute, mana locked at 0).');
+ if(!Object.prototype.hasOwnProperty.call(TOUR_PRICES,weapon)||!Number.isInteger(armour)||armour<0||armour>3)throw Error('Choose valid tournament equipment.');
+ const cost=TOUR_PRICES[weapon]+TOUR_ARMOUR[armour];if(cost>TOUR_CROWNS)throw Error('Equipment exceeds your 100 crowns.');
+ if(data.discipline&&(!style||!disciplineCompatible(style.id,weapon)))throw Error('Select a compatible fighting style.');
+ const cls=['fists','knuckles'].includes(weapon)?'Martial Artist':['knife','daggers','short'].includes(weapon)?'Rogue':['sword','shortsword','thrust','blades','greatsword'].includes(weapon)?'Swordsman':'Fighter';
+ return {name,full:name,src:'Tournament entrant',stats:stats.slice(),weapon,armour,cls,discipline:style||null,style:'Determined arena newcomer.',height:70,cost};
+}
+function createTournament(data,seed){
+ const p=tournamentBuild(data),id='tour-'+(seed>>>0).toString(36);p.id=id+'-player';
+ const pool=generateRecruits(seed,48).filter(f=>f.name.toLowerCase()!==p.name.toLowerCase());
+ let state=(seed^0x9E3779B9)>>>0;
+ for(let i=pool.length-1;i>0;i--){state=(Math.imul(state,1664525)+1013904223)>>>0;const j=state%(i+1);[pool[i],pool[j]]=[pool[j],pool[i]];}
+ const opponents=pool.slice(0,15).map((f,i)=>({...f,id:id+'-npc-'+i,src:'Tournament entrant'}));
+ return {version:1,id,player:p,entrants:[p,...opponents],field:[p.id,...opponents.map(f=>f.id)],round:0,status:'ready',crowns:TOUR_CROWNS-p.cost,history:[]};
+}
+function tournamentFighter(t,id){return t.entrants.find(f=>f.id===id);}
+function tournamentOpponent(t){if(!t||t.status!=='ready')return null;const i=t.field.indexOf(t.player.id);return i<0?null:tournamentFighter(t,t.field[i^1]);}
+function tournamentOptions(){return {type:'nomagic',count:1,ground:'arena',inB:true,physical:true,retrieve:true,grappling:true,drama:true,interactions:true,reactiveDefense:true,connected:true,car:[null,null]};}
+function tournamentDecision(m){
+ if(!m.draw&&m.winner)return m.winner;
+ const [a,b]=m.f,delta=a.hp/a.max-b.hp/b.max;
+ return Math.abs(delta)>1e-8?(delta>0?a:b):a.dmgDone!==b.dmgDone?(a.dmgDone>b.dmgDone?a:b):a.hits!==b.hits?(a.hits>b.hits?a:b):(Math.random()<.5?a:b);
+}
+function tournamentNPC(a,b){const m=newMatch(a,b,tournamentOptions());while(!m.over)step(m,1/30);return {winner:tournamentDecision(m).d.id,decision:!!m.draw};}
+function completeTournamentRound(t,winner,decision,npcFight=tournamentNPC){
+ if(t.status!=='ready')throw Error('Tournament already finished.');
+ const op=tournamentOpponent(t);if(!op||![op.id,t.player.id].includes(winner))throw Error('Wrong tournament result.');
+ const oldMap=MAP,results=[],next=[];
+ try{for(let i=0;i<t.field.length;i+=2){
+  const a=t.field[i],b=t.field[i+1],player=a===t.player.id||b===t.player.id;
+  const result=player?{winner,decision}:npcFight(tournamentFighter(t,a),tournamentFighter(t,b));
+  if(result.winner!==a&&result.winner!==b)throw Error('Invalid bracket result.');
+  results.push({a,b,winner:result.winner,decision:!!result.decision});next.push(result.winner);
+ }}finally{MAP=oldMap;}
+ const won=winner===t.player.id,purse=won?TOUR_PURSES[t.round]:0;
+ t.history.push({round:t.round,opponent:op.id,won,purse,results});t.crowns+=purse;t.field=next;t.round++;
+ t.status=won?(next.length===1?'champion':'ready'):'eliminated';return t;
+}
+
 function simulate(dA,dB,opt,n){
   let a=0,b=0,dr=0,t=0;
   for(let i=0;i<n;i++){
@@ -1704,7 +1778,11 @@ try{const saved=JSON.parse(localStorage.getItem(RECRUIT_KEY)||'null');if(saved&&
 function saveRecruits(){try{localStorage.setItem(RECRUIT_KEY,JSON.stringify({seed:recruitSeed,count:recruitCount}));}catch(e){}}
 let recruits=generateRecruits(recruitSeed,recruitCount);saveRecruits();
 const recruitSeen={R:new Set(),B:new Set()};
-const all=()=>ROSTER.concat(CANONF,BEASTS,imported,custom,recruits);
+const TOUR_KEY='ashfall-arena-tournament-v1';
+let tournament=null,campaignActive=false,exhibitionLineup=null;
+try{const t=JSON.parse(localStorage.getItem(TOUR_KEY)||'null');if(t?.version===1&&t.player&&Array.isArray(t.entrants)&&t.entrants.length===16&&Array.isArray(t.field)&&Array.isArray(t.history)&&['ready','champion','eliminated'].includes(t.status)&&Number.isInteger(t.round)&&t.round>=0&&t.round<=4)tournament=t;}catch(e){}
+function saveTournament(){try{if(tournament)localStorage.setItem(TOUR_KEY,JSON.stringify(tournament));else localStorage.removeItem(TOUR_KEY);}catch(e){return false;}return true;}
+const all=()=>ROSTER.concat(CANONF,BEASTS,imported,custom,recruits,campaignActive&&tournament?tournament.entrants:[]);
 const byId=id=>all().find(f=>f.id===id);
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -2219,6 +2297,7 @@ function start(){
   try{startBout();}catch(e){running=false;match=null;previewMatch=null;$('go').textContent='Ring the bell';$('matchupStatus').textContent='Match could not start: '+(e&&e.message||String(e));console.error(e);}
 }
 function startBout(){
+  if(campaignActive&&(!tournamentOpponent(tournament)||match&&!match.over||match?.storyRecorded))return;
   const a=byId($('selR').value),b=byId($('selB').value);
   if(!a||!b){$('matchupStatus').textContent='Choose one combatant in each corner first.';return;}
   logEl.innerHTML='';logN=0;parts=[];stains=[];cueClock=0;cueCache=new WeakMap();cueDrops=new WeakMap();
@@ -2227,7 +2306,7 @@ function startBout(){
   resetShowmanship(match);
   const nB=match.n;addLog(nB>1?`The gate drops. ${a.name} in red; ${nB} ${b.plural||b.name+'s'} come out of the blue gate. ${f2(match.f[0].max)} HP against ${f2(match.f.slice(1).reduce((t,f)=>t+f.max,0))} between them.`:`The gate drops. ${a.name} in red, ${b.name} in blue. ${f2(match.f[0].max)} HP against ${f2(match.f[1].max)}.`,-1,true);
   $('banner').classList.remove('on');
-  running=true;paused=false;$('pause').textContent='Pause';$('go').textContent='Restart';
+  running=true;paused=false;$('pause').textContent='Pause';$('go').textContent=campaignActive?'Bout in progress':'Restart';if(campaignActive){$('go').disabled=true;$('storyReturn').disabled=true;}
   last=performance.now();
   setHud();const token=++arenaRunToken;requestAnimationFrame(now=>loop(now,token));
 }
@@ -2251,6 +2330,7 @@ function loop(now,token){
   requestAnimationFrame(t=>loop(t,token));
 }
 function recordBoutResult(){
+  if(campaignActive){recordStoryBout();return;}
   if($('learnOn').checked&&!match.learned){match.learned=true;const ups=learn(match);saveCar();
     for(const f of match.f){const c=f.car;if(!c)continue;addLog(`${f.d.name}: ${c.w}–${c.l}${c.d?'–'+c.d:''} in the sim · ${LVLS[lvlOf(c)][1]} · ${learnedText(c)}.`,f.side);}
     ups.forEach(u=>addLog(u.text,u.side,true));tape();}
@@ -3610,7 +3690,7 @@ let careers={};try{careers=JSON.parse(localStorage.getItem(CKEY)||'{}')||{};}cat
 const saveCar=()=>{try{localStorage.setItem(CKEY,JSON.stringify(careers));}catch(e){}};
 const carOf=id=>careers[id]||(careers[id]=newCareer());
 let CURMAP=genMap('arena');
-const opts=()=>{const a=$('selR').value,b=$('selB').value;const fa=byId(a),fb=byId(b);return {physical:$('physical').checked,retrieve:$('retrieve').checked,grappling:$('grapple').checked,drama:$('dramatic').checked,interactions:$('interactions').checked,reactiveDefense:$('reactiveDefense').checked,connected:$('connectedCombat').checked,disciplines:readDisciplines(),weapons:readWeapons(),inB:$('barrier').checked,type:$('mtype').value,cls:[$('clsR').value,$('clsB').value],ground:$('ground').value,count:Math.max(1,Math.min(30,+$('cntB').value||1)),ids:[a,b],car:[fa&&fa.beast?null:carOf(a),fb&&fb.beast?null:carOf(b)]};};
+const opts=()=>{if(campaignActive)return tournamentOptions();const a=$('selR').value,b=$('selB').value;const fa=byId(a),fb=byId(b);return {physical:$('physical').checked,retrieve:$('retrieve').checked,grappling:$('grapple').checked,drama:$('dramatic').checked,interactions:$('interactions').checked,reactiveDefense:$('reactiveDefense').checked,connected:$('connectedCombat').checked,disciplines:readDisciplines(),weapons:readWeapons(),inB:$('barrier').checked,type:$('mtype').value,cls:[$('clsR').value,$('clsB').value],ground:$('ground').value,count:Math.max(1,Math.min(30,+$('cntB').value||1)),ids:[a,b],car:[fa&&fa.beast?null:carOf(a),fb&&fb.beast?null:carOf(b)]};};
 const freshMap=()=>{CURMAP=genMap($('ground').value);MAP=CURMAP;size();};
 const clsVal=(sel,f)=>$(sel).value==='@built'?f.cls:$(sel).value;
 $('go').addEventListener('click',start);
@@ -3799,6 +3879,7 @@ function selectRosterEntry(id){
  return true;
 }
 function openCharacterSelect(){
+ if(campaignActive){openStory();return;}
  // An active bout ends when leaving the arena; roster and loadout settings remain.
  $('arenaScreen').hidden=true;$('arenaReports').hidden=true;$('characterSelect').hidden=false;$('rosterEditor').hidden=true;
  $('manageRoster').setAttribute('aria-expanded','false');activePick='R';changed();
@@ -3806,6 +3887,7 @@ function openCharacterSelect(){
  if(typeof window.scrollTo==='function')window.scrollTo(0,0);
 }
 function enterSelectedArena(){
+ if(campaignActive)return;
  if(!byId($('selR').value)||!byId($('selB').value))return;
  $('characterSelect').hidden=true;$('arenaScreen').hidden=false;$('arenaReports').hidden=false;$('rosterEditor').hidden=true;$('arenaSettings').open=false;
  showSetupTab(false);size();changed();
@@ -3837,6 +3919,85 @@ $('rosterGrid').addEventListener('click',e=>{const tile=e.target.closest('[data-
 $('confirmRoster').addEventListener('click',enterSelectedArena);
 $('returnSelect').addEventListener('click',openCharacterSelect);
 $('manageRoster').addEventListener('click',()=>{const editor=$('rosterEditor');editor.hidden=!editor.hidden;$('manageRoster').setAttribute('aria-expanded',String(!editor.hidden));if(!editor.hidden&&typeof editor.scrollIntoView==='function')editor.scrollIntoView({block:'start'});});
+/* Story mode uses the same arena renderer and actual match results. */
+function storyForm(){return {name:$('storyName').value,stats:STATS.map((_,i)=>Number($('tourStat'+i).value)),weapon:$('storyWeapon').value,armour:Number($('storyArmour').value),discipline:$('storyDiscipline').value};}
+function storyBudget(){
+ const d=storyForm(),remaining=TOUR_POINTS-d.stats.reduce((a,b)=>a+b,0),money=TOUR_CROWNS-TOUR_PRICES[d.weapon]-TOUR_ARMOUR[d.armour];
+ $('storyPoints').textContent=remaining+' / '+TOUR_POINTS+' stat points remaining';$('storyMoney').textContent=money+' / '+TOUR_CROWNS+' crowns remaining';
+ let error='';try{tournamentBuild(d);}catch(e){error=e.message;}$('storyError').textContent=error;$('storyBegin').disabled=!!error;
+}
+function storyStyles(){
+ const select=$('storyDiscipline'),prior=select.value,w=$('storyWeapon').value;
+ select.innerHTML='<option value="">Original / no formal discipline</option>'+Object.entries(DISCIPLINES).filter(([id])=>disciplineCompatible(id,w)).map(([id,d])=>'<option value="'+esc(id)+'">'+esc(d.name)+'</option>').join('');
+ if([...select.options].some(o=>o.value===prior))select.value=prior;storyBudget();
+}
+function renderStory(){
+ $('storyCreate').hidden=!!tournament;$('storyProgress').hidden=!tournament;
+ $('storyOpen').textContent=tournament?'Story mode · '+(tournament.status==='ready'?'Continue tournament':'Tournament results'):'Story mode · Crucible tournament';
+ if(!tournament){storyBudget();return;}
+ const t=tournament,op=tournamentOpponent(t),name=id=>esc(tournamentFighter(t,id)?.name||'Unknown'),wins=t.history.filter(h=>h.won).length;
+ $('storyHeadline').textContent=t.status==='champion'?'Champion of the Crucible':t.status==='eliminated'?'Eliminated from the tournament':TOUR_ROUNDS[t.round];
+ $('storyNarrative').textContent=t.status==='champion'?t.player.name+' has won four bouts. The crowd finally knows your name.':t.status==='eliminated'?'Your run is over. Your earned crowns and record remain.':['The gates open. Your first opponent stands between you and a name worth remembering.','Eight contenders remain. Your first victory earned you a place among them.','Four fighters remain. Only one more stands between you and the final.','The last gate opens. Two fighters remain. One will leave as champion.'][t.round];
+ $('storyWallet').textContent=t.crowns+' crowns · '+wins+' wins · '+(t.history.length-wins)+' defeats';
+ $('storyNextInfo').textContent=op?'Next opponent: '+op.name+' · '+op.tier+' '+op.archetype+' · '+W[op.weapon].n+' · '+f2(hpOf(op.stats))+' HP':'';
+ $('storyFight').hidden=!op;
+ const blocks=t.history.map(h=>'<h4>'+TOUR_ROUNDS[h.round]+'</h4>'+h.results.map(r=>'<div class="bracket-line">'+name(r.a)+' vs '+name(r.b)+'<strong>'+name(r.winner)+(r.decision?' · decision':'')+'</strong></div>').join(''));
+ if(t.field.length>1&&t.status==='ready'){let pairs=[];for(let i=0;i<t.field.length;i+=2)pairs.push('<div class="bracket-line">'+name(t.field[i])+' vs '+name(t.field[i+1])+'<strong>Pending</strong></div>');blocks.push('<h4>'+TOUR_ROUNDS[t.round]+'</h4>'+pairs.join(''));}
+ $('storyBracket').innerHTML=blocks.join('');
+ $('storyRecord').innerHTML='<p>'+esc(t.player.name)+' · '+esc(W[t.player.weapon].n)+' · '+esc(ARM[t.player.armour].n)+' armour</p>'+t.history.map(h=>'<p>'+TOUR_ROUNDS[h.round]+': '+(h.won?'Victory':'Defeat')+' vs '+name(h.opponent)+' · '+h.purse+' crowns</p>').join('');
+}
+function setCampaignUI(on){
+ for(const id of ['returnSelect','nextRecruit','arenaSettings','trainingMenu'])$(id).hidden=on;
+ $('storyReturn').hidden=!on;$('storyFightStatus').hidden=!on;$('storyReturn').disabled=false;
+}
+function leaveCampaignArena(){
+ if(!campaignActive)return;
+ campaignActive=false;running=false;paused=false;match=null;previewMatch=null;arenaRunToken++;
+ setCampaignUI(false);
+ if(exhibitionLineup){
+  for(const id of ['ground','mtype','cntB'])$(id).value=exhibitionLineup[id];
+  for(const side of ['R','B']){
+   $('kind'+side).value=exhibitionLineup['kind'+side];fillCorner(side,exhibitionLineup['sel'+side]);syncCorner(side);
+   for(const id of ['cls','weapon','backup','scale','discipline','secondary','skill','skill2']){const key=id+side;if([...($(key).options||[])].some(o=>o.value===exhibitionLineup[key])||!$(key).options)$(key).value=exhibitionLineup[key];}
+   syncWeapons(side);syncScale(side);syncDiscipline(side);
+  }exhibitionLineup=null;freshMap();
+ }
+}
+function openStory(){
+ if(campaignActive&&match&&!match.over)return;
+ leaveCampaignArena();$('characterSelect').hidden=true;$('arenaScreen').hidden=true;$('arenaReports').hidden=true;$('rosterEditor').hidden=true;$('storyScreen').hidden=false;renderStory();window.scrollTo(0,0);
+}
+function launchStoryBout(){
+ const op=tournamentOpponent(tournament);if(!op)return;
+ exhibitionLineup={};for(const id of ['ground','mtype','cntB',...['R','B'].flatMap(side=>['kind','sel','cls','weapon','backup','scale','discipline','secondary','skill','skill2'].map(k=>k+side))])exhibitionLineup[id]=$(id).value;
+ campaignActive=true;$('kindR').value=$('kindB').value='all';$('ground').value='arena';$('mtype').value='nomagic';$('cntB').value='1';
+ selectCorner('R',tournament.player.id);selectCorner('B',op.id);defCls();
+ $('storyScreen').hidden=true;$('characterSelect').hidden=true;$('arenaScreen').hidden=false;$('arenaReports').hidden=false;$('rosterEditor').hidden=true;$('arenaSettings').open=false;setCampaignUI(true);
+ $('storyFightStatus').textContent=TOUR_ROUNDS[tournament.round]+' · '+tournament.player.name+' vs '+op.name;
+ freshMap();changed();$('go').textContent='Ring the bell';$('go').disabled=false;window.scrollTo(0,0);
+}
+function recordStoryBout(){
+ if(!match?.over||match.storyRecorded)return;
+ const m=match,op=tournamentOpponent(tournament);
+ if(!op||m.f[0].d.id!==tournament.player.id||m.f[1].d.id!==op.id)return;
+ const decision=!!m.draw,w=tournamentDecision(m);
+ completeTournamentRound(tournament,w.d.id,decision);m.storyRecorded=true;
+ if(decision){m.draw=false;m.winner=w;addLog('The judges award the decision to '+w.nm+'.',w.side,true);}
+ const h=tournament.history[tournament.history.length-1];addLog(h.won?'Tournament victory. Purse: '+h.purse+' crowns.':'Tournament elimination.',h.won?0:1,true);
+ const saved=saveTournament();$('storyFightStatus').textContent=(tournament.status==='champion'?'Champion!':h.won?'Round won · '+h.purse+' crowns earned':'Eliminated')+(saved?'':' · Save unavailable');
+ $('storyReturn').disabled=false;$('go').disabled=true;$('go').textContent='Bout complete';
+}
+$('storyStats').innerHTML=STATS.map((n,i)=>'<label>'+esc(n)+'<input id="tourStat'+i+'" type="number" min="'+(i===8?0:2)+'" max="'+(i===8?0:8)+'" step="1" value="'+(i===8?0:5)+'" '+(i===8?'disabled':'')+' inputmode="numeric"></label>').join('');
+$('storyWeapon').innerHTML=Object.entries(TOUR_PRICES).map(([k,v])=>'<option value="'+k+'">'+esc(W[k].n)+' · '+v+' crowns</option>').join('');
+$('storyWeapon').value='knife';$('storyArmour').innerHTML=TOUR_ARMOUR.map((v,i)=>'<option value="'+i+'">'+ARM[i].n+' · '+v+' crowns</option>').join('');$('storyArmour').value='1';
+$('storyName').addEventListener('input',storyBudget);$('storyStats').addEventListener('input',storyBudget);$('storyArmour').addEventListener('change',storyBudget);$('storyWeapon').addEventListener('change',storyStyles);$('storyDiscipline').addEventListener('change',storyBudget);
+$('storyOpen').addEventListener('click',openStory);
+$('storyBack').addEventListener('click',()=>{$('storyScreen').hidden=true;openCharacterSelect();});
+$('storyBegin').addEventListener('click',()=>{try{tournament=createTournament(storyForm(),(Math.random()*4294967296)>>>0);saveTournament();renderStory();}catch(e){$('storyError').textContent=e.message;}});
+$('storyFight').addEventListener('click',launchStoryBout);$('storyReturn').addEventListener('click',openStory);
+$('storyReset').addEventListener('click',()=>{if(tournament?.status==='ready'&&!window.confirm('Abandon the current tournament?'))return;tournament=null;saveTournament();renderStory();});
+storyStyles();renderStory();
+
 defCls();size();changed();loadArenaAssets();loadPaintedArt();
 }
 </script>
