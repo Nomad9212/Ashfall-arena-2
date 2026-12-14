@@ -4220,7 +4220,7 @@ defCls();size();changed();loadArenaAssets();loadPaintedArt();
 /* ASHFALL ASSAULT — derivative mode. Original Arena engine, model and art functions remain intact. */
 (()=>{
  const panel=document.createElement('main');panel.id='assaultMode';
- panel.innerHTML='<header><div><small>ASHFALL // ARENA ENGINE · 0.6</small><h1>ASSAULT</h1><p>Fictional squad exhibition · live simulation</p></div><a href="index.html">Return to Arena</a></header><details class="a-setup" open><summary>Battle setup</summary><div class="a-controls"><label>Wardens <select id="aFriendly"><option>4</option><option>8</option><option selected>12</option></select></label><label>Opposition <select id="aEnemy"><option>6</option><option selected>12</option><option>18</option><option>24</option></select></label><label>Venue <select id="aVenue"><option value="ruin">Ruined district</option><option value="field">Forest field</option><option value="foundry">Foundry</option></select></label><button id="aStart">Deploy / restart</button></div></details><div class="a-controls a-play"><button id="aPause">Pause</button><label>Speed <select id="aSpeed"><option value=".5">½×</option><option value="1" selected>1×</option><option value="2">2×</option></select></label><label>View <select id="aCamera"><option value="1">Wide</option><option value="1.35">Close</option><option value="1.7">Detail</option></select></label><label><input id="aLabels" type="checkbox"> Labels</label></div><div class="a-status"><b id="aLeft">Wardens</b><span id="aClock">READY</span><b id="aRight">Opposition</b></div><div id="aStage"></div><p id="aNotice" role="status">Original Arena articulated model system · select Deploy to start.</p><details><summary>Personnel</summary><div id="aRoster"></div></details><details><summary>Event history</summary><div id="aLog"></div></details>';
+ panel.innerHTML='<header><div><small>ASHFALL // ARENA ENGINE · 0.7</small><h1>ASSAULT</h1><p>Fictional squad exhibition · live simulation</p></div><a href="index.html">Return to Arena</a></header><details class="a-setup" open><summary>Battle setup</summary><div class="a-controls"><label>Wardens <select id="aFriendly"><option>4</option><option>8</option><option selected>12</option></select></label><label>Opposition <select id="aEnemy"><option>6</option><option selected>12</option><option>18</option><option>24</option></select></label><label>Venue <select id="aVenue"><option value="ruin">Ruined district</option><option value="field">Forest field</option><option value="foundry">Foundry</option></select></label><button id="aStart">Deploy / restart</button></div></details><div class="a-controls a-play"><button id="aPause">Pause</button><label>Speed <select id="aSpeed"><option value=".5">½×</option><option value="1" selected>1×</option><option value="2">2×</option></select></label><label>View <select id="aCamera"><option value="1">Wide</option><option value="1.35">Close</option><option value="1.7">Detail</option></select></label><label><input id="aLabels" type="checkbox"> Labels</label></div><div class="a-status"><b id="aLeft">Wardens</b><span id="aClock">READY</span><b id="aRight">Opposition</b></div><div id="aStage"></div><p id="aNotice" role="status">Original Arena articulated model system · select Deploy to start.</p><details><summary>Personnel</summary><div id="aRoster"></div></details><details><summary>Event history</summary><div id="aLog"></div></details><details><summary>Arcade behavior rules</summary><p>Each avatar owns one cover slot. Movement is between assigned game positions, never a chase. Arrive before attacking. Cover reduces abstract HP loss. Attacks have a recovery timer; opponents are randomly chosen for game balance. Victory occurs when one team has no active avatars; the clock can produce a draw.</p></details>';
  const style=document.createElement('style');style.textContent='body.assault-mode > :not(#assaultMode):not(script):not(style){display:none!important}body.assault-mode{background:#111518;color:#e5ded0;margin:0}#assaultMode{max-width:1200px;margin:auto;padding:12px;font:15px system-ui,sans-serif}#assaultMode header{display:flex;justify-content:space-between;align-items:center;gap:10px;background:none;padding:6px 0}#assaultMode h1{font-size:34px;margin:0;letter-spacing:.12em;color:#e9e4da}#assaultMode p{margin:4px 0 10px;color:#b6b8b6}#assaultMode small{color:#a9b9c0;letter-spacing:.12em}#assaultMode a{color:#c6d6df}#assaultMode .a-controls,#assaultMode .a-status{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:8px;background:#20272b;border:1px solid #394348;border-radius:6px;margin:8px 0}#assaultMode .a-status{justify-content:space-between}#assaultMode button,#assaultMode select{background:#303b42;color:#fff;border:1px solid #52616a;padding:8px;border-radius:4px;font:inherit}#assaultMode label{display:flex;align-items:center;gap:5px}#assaultMode #aStage{background:#171c1e;border:1px solid #52616a;overflow:hidden;border-radius:6px}#assaultMode canvas{display:block;width:100%;height:auto;aspect-ratio:8/5}#assaultMode #aLeft{color:#c4dce9}#assaultMode #aRight{color:#f19c82}#assaultMode #aRoster{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:5px;margin-top:8px}#assaultMode .a-unit{background:#22292e;border:1px solid #3d494e;padding:6px;font-size:12px;border-radius:4px}#assaultMode .a-unit.down{opacity:.5}#assaultMode #aLog{max-height:210px;overflow:auto;font-size:12px}#assaultMode details{margin:8px 0}#assaultMode .a-setup summary{color:#c4cdd1;font-size:13px;cursor:pointer}#assaultMode .a-play{padding:6px;gap:6px}#assaultMode .a-play label{font-size:13px}#assaultMode header p{font-size:12px}#assaultMode #aNotice{font-size:12px}#assaultMode #aStage{touch-action:pan-y}#assaultMode .a-unit{cursor:pointer}#assaultMode .a-unit.selected{border-color:#b9d9eb} @media(max-width:600px){#assaultMode{padding:7px}#assaultMode h1{font-size:27px}#assaultMode header{padding:0}#assaultMode button,#assaultMode select{padding:6px;font-size:13px}#assaultMode .a-controls{gap:6px;padding:6px;margin:5px 0}#assaultMode .a-status{font-size:13px;padding:7px;margin:5px 0}#assaultMode header p{display:none}}';
  document.head.append(style);document.body.append(panel);document.body.classList.add('assault-mode');$('aStage').append(cv);cv.setAttribute('aria-label','Assault squad battle view');
  document.title='Ashfall: Assault — Arena engine';running=false;arenaRunToken++;viewMode='arena';
@@ -4274,6 +4274,7 @@ defCls();size();changed();loadArenaAssets();loadPaintedArt();
   if(bg)ctx.drawImage(bg,0,0,800,500);
   for(const s of stains){ctx.globalAlpha=.75;ctx.fillStyle=s.c;ctx.beginPath();ctx.ellipse(s.x,s.y,s.r*1.4,s.r*.7,0,0,7);ctx.fill();}
   ctx.globalAlpha=1;
+  drawArcadeSlots();
   for(const item of match.dropped||[])drawDroppedItem(item);
   const fs=match.f,items=[...fs.map(p=>({y:p.y,p})),...match.map.obs.map(o=>({y:o.y,o}))].sort((a,b)=>a.y-b.y);
   for(const it of items){if(it.p){fighter(it.p);if(it.p===selected&&!it.p.fled){const p=it.p,H=visualHeight(p);ctx.save();ctx.strokeStyle='#d9f0ff';ctx.lineWidth=1.3;ctx.setLineDash([4,3]);ctx.strokeRect(p.x-H*.32,p.y-H,H*.64,H);ctx.restore();}}else drawOb(it.o,fs);}
@@ -4290,10 +4291,71 @@ defCls();size();changed();loadArenaAssets();loadPaintedArt();
   selected=candidates[0]&&candidates[0].d<35?candidates[0].p:null;drawStatus();render();
  });
  $('aRoster').addEventListener('click',e=>{const item=e.target.closest('[data-unit]');if(!item||!match)return;selected=match.f[Number(item.dataset.unit)]||null;drawStatus();render();});
+
+ /* Assault arcade rules v1. Fixed stage slots and abstract HP dice; not a real-world tactics model. */
+ function arcadeSlots(side,count){
+  return Array.from({length:count},(_,i)=>{
+   const row=Math.floor(i/4),col=i%4;
+   return {id:side+':'+i,x:side===0?92+col*78:708-col*78,y:222+row*46};
+  });
+ }
+ function initializeArcade(m,random=Math.random){
+  for(const side of [0,1]){
+   const team=m.f.filter(p=>p.side===side),slots=arcadeSlots(side,team.length);
+   team.forEach((p,i)=>{const slot=slots[i];p.coverSlot=slot;p.arcadeState='MOVING';p.x=slot.x+(side===0?-32:32);p.y=slot.y;p.arcadeNext=.5+random()*1.5;p.arcadeAnim=0;p.mv=false;p.state='idle';});
+  }
+  m.map.obs=[]; // Only fixed stage-slot props are drawn in this mode.
+  m.arcadeClock=0;
+ }
+ function arcadeStep(m,dt,random=Math.random){
+  if(m.over)return;
+  m.time+=dt;
+  for(const p of m.f){
+   if(p.down){p.arcadeState='DOWN';p.mv=false;continue;}
+   const slot=p.coverSlot;
+   if(p.arcadeState==='MOVING'){
+    const dx=slot.x-p.x,dy=slot.y-p.y,d=Math.hypot(dx,dy),n=Math.min(d,55*dt);
+    if(d>.01){p.x+=dx*n/d;p.y+=dy*n/d;p.walk+=n*.12;p.mv=true;}
+    if(d<=n+.01){p.x=slot.x;p.y=slot.y;p.mv=false;p.arcadeState='COVER';}
+    continue;
+   }
+   p.mv=false;
+   if(p.arcadeAnim>0){p.arcadeAnim=Math.max(0,p.arcadeAnim-dt);p.state=p.arcadeAnim>.13?'wind':'rec';p.t=p.arcadeAnim;p.wdur=.30;}
+   else {p.state='idle';p.t=0;}
+   if(m.time<p.arcadeNext)continue;
+   const opponents=m.f.filter(q=>q.side!==p.side&&!q.down);
+   if(!opponents.length)break;
+   const q=opponents[Math.min(opponents.length-1,Math.floor(random()*opponents.length))];
+   p.arcadeNext=m.time+1.6+random()*2.2;p.arcadeAnim=.30;p.state='wind';p.swing='shoot';p.t=.22;p.wdur=.30;
+   p.f=p.side===0?1:-1;
+   m.fx('bolt',q,0,p,{type:'shot',n:'Arcade shot'});
+   if(random()<.55){
+    const raw=10+random()*12,damage=raw*(q.arcadeState==='COVER'?.6:1);
+    q.hp=Math.max(0,q.hp-damage);q.hurtAt=m.time;p.hits=(p.hits||0)+1;p.dmgDone=(p.dmgDone||0)+damage;
+    m.fx('hit',q,damage,p,{ranged:true});
+    if(q.hp<=0){q.down=true;q.downAt=m.time;q.arcadeState='DOWN';q.mv=false;m.log(q.nm+' is down.',q.side);}
+   }
+  }
+  const left=m.f.filter(p=>p.side===0&&!p.down),right=m.f.filter(p=>p.side===1&&!p.down);
+  if(!left.length||!right.length||m.time>=m.limit){
+   m.over=true;m.draw=(!left.length&&!right.length)||(left.length>0&&right.length>0);m.winner=m.draw?null:(left[0]||right[0]);m.log(m.draw?'Arcade round drawn.':(m.winner.side===0?'Wardens':'Opposition')+' win the round.',-1);
+  }
+ }
+ function drawArcadeSlots(){
+  if(!match?.map?.assaultVenue)return;
+  for(const p of match.f){const t=p.coverSlot;if(!t)continue;
+   ctx.save();ctx.globalAlpha=.85;
+   ctx.fillStyle='#22292b';ctx.fillRect(t.x-19,t.y-7,38,9);
+   ctx.fillStyle='#777b77';ctx.fillRect(t.x-19,t.y-10,38,5);
+   ctx.strokeStyle='#292e2f';ctx.lineWidth=1;ctx.strokeRect(t.x-19,t.y-10,38,12);
+   ctx.fillStyle=p.down?'#525958':teamColor[p.side];ctx.fillRect(t.x-12,t.y-4,24,2);
+   ctx.restore();
+  }
+ }
  const originalPalette=arcadeIdentity;
  arcadeIdentity=function(p){const look=originalPalette(p);if(!p.d.assaultSide)return look;return {...look,cloth:p.side===0?'#313b40':'#595247',metal:p.side===0?'#525e65':'#827266',trim:p.side===0?'#93a6ad':'#a99478',form:'heavy'};};
  const originalGuard=guardPose;
- guardPose=function(p){const pose=originalGuard(p);return p.d.assaultSide?{...pose,lean:.07,uF:.23,fF:-.14,uB:.7,fB:-.45,wF:0}:pose;};
+ guardPose=function(p){const pose=originalGuard(p);return p.d.assaultSide?{...pose,lean:.07,uF:.23,fF:-.14,uB:.7,fB:-.45,wF:0,...(p.arcadeState==='COVER'?{tF:1.02,sF:1.93,tB:2.12,sB:1.78}:{} )}:pose;};
  const originalHeld=heldWeapon;
  heldWeapon=function(p,h,a,s,T,charging){if(!p.d.assaultSide)return originalHeld(p,h,a,s,T,charging);drawGun(h[0],h[1],a,s*1.35);};
  function note(msg,side){events.push({msg,side});if(events.length>80)events.shift();}
@@ -4301,7 +4363,7 @@ defCls();size();changed();loadArenaAssets();loadPaintedArt();
   $('aLeft').textContent='Wardens '+fs.filter(p=>p.side===0&&!p.down).length+'/'+fs.filter(p=>p.side===0).length;
   $('aRight').textContent='Opposition '+fs.filter(p=>p.side===1&&!p.down).length+'/'+fs.filter(p=>p.side===1).length;
   $('aClock').textContent=match.over?(match.draw?'DRAW':match.winner?.side===0?'WARDENS WIN':'OPPOSITION WINS'):Math.floor(match.time/60)+':'+String(Math.floor(match.time%60)).padStart(2,'0');
-  $('aRoster').innerHTML=fs.map((p,i)=>'<div data-unit="'+i+'" class="a-unit'+(p.down?' down':'')+(p===selected?' selected':'')+'"><b>'+esc(p.nm)+'</b><br>'+(p.side===0?'WARDEN':'OPPOSITION')+' · '+(p.down?'DOWN':Math.round(100*p.hp/p.max)+'% HP')+'</div>').join('');
+  $('aRoster').innerHTML=fs.map((p,i)=>'<div data-unit="'+i+'" class="a-unit'+(p.down?' down':'')+(p===selected?' selected':'')+'"><b>'+esc(p.nm)+'</b><br>'+(p.side===0?'WARDEN':'OPPOSITION')+' · '+(p.down?'DOWN':Math.round(100*p.hp/p.max)+'% HP · '+(p.arcadeState||'READY'))+'</div>').join('');
   $('aLog').innerHTML=events.slice().reverse().map(e=>'<div>'+esc(e.msg)+'</div>').join('');
  }
  function createSquad(){try{
@@ -4314,14 +4376,14 @@ defCls();size();changed();loadArenaAssets();loadPaintedArt();
   CURMAP=map;
   match=newMatch(defs[0],defs[n0],opt,{log:note,fx:addFx});
   match.f=defs.map((d,i)=>{const side=i<n0?0:1,p=mk(d,side,opt),j=side?i-n0:i,count=side?n1:n0,rows=Math.ceil(count/3);p.x=map.sp[side][0]+(side?1:-1)*(j%3)*30;p.y=map.sp[side][1]+(Math.floor(j/3)-(rows-1)/2)*27;p.f=side?-1:1;initCondition(p);keepIn(p);return p;});
-  match.n=n1;match.limit=120;match.post=0;previewMatch=null;
-  active=true;halt=false;$('aPause').textContent='Pause';$('aNotice').textContent='Original Arena models · tap a soldier to inspect · Close / Detail to zoom.';
+  match.n=n1;match.limit=120;match.post=0;previewMatch=null;initializeArcade(match);
+  active=true;halt=false;$('aPause').textContent='Pause';$('aNotice').textContent='Arcade cover rules active · tap a soldier to inspect · Close / Detail to zoom.';
   lastHud=-1;stamp=performance.now();size();render();drawStatus();
  }catch(e){active=false;$('aNotice').textContent='Unable to deploy: '+e.message;console.error(e);}}
  $('aStart').addEventListener('click',createSquad);$('aPause').addEventListener('click',()=>{halt=!halt;$('aPause').textContent=halt?'Resume':'Pause';});
  function tick(now){const real=Math.min(.05,Math.max(0,(now-stamp)/1000));stamp=now;
   if(active&&match&&!halt){try{const factor=Number($('aSpeed').value)||1;cueClock+=real;let dt=real*factor;
-   while(dt>0&&!match.over){const s=Math.min(dt,1/60);step(match,s);dt-=s;}
+   while(dt>0&&!match.over){const s=Math.min(dt,1/60);arcadeStep(match,s);dt-=s;}
    if(match.over)match.post=(match.post||0)+real;stepFootFX();updParts(real*Math.min(factor,2));render();
    if(match.time-lastHud>.25||match.over){drawStatus();lastHud=match.time;}
    if(match.over&&match.post>2.5)active=false;
