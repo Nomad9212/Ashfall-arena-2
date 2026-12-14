@@ -239,7 +239,7 @@ canvas{display:block;width:100%;height:auto;aspect-ratio:16/10}
     <button type="button" id="backArena" style="margin:4px 0 12px">Back to arena setup</button>
   </section>
     <details class="menu-section"><summary>Match rules</summary>
-      <div class="option-grid basic-rules"><select id="ground" aria-label="Ground"><option value="arena">Ground: The Crucible</option><option value="ruin">Ground: The Ruin</option><option value="field">Ground: Forest field</option></select><select id="mtype" aria-label="Match type"><option value="filed">Match: gear as filed</option><option value="nomagic">Match: as equipped, no guns or magic</option><option value="condemned">Match: Condemned Slot</option><option value="bare">Match: bare hands</option></select></div>
+      <div class="option-grid basic-rules"><select id="ground" aria-label="Ground"><option value="arena">The Crucible</option><option value="ironhold">The Ironhold</option><option value="foundry">Foundry Pit</option><option value="underworks">Underworks Ring</option><option value="ruin">The Ruin</option><option value="field">Forest field</option></select><select id="mtype" aria-label="Match type"><option value="filed">Match: gear as filed</option><option value="nomagic">Match: as equipped, no guns or magic</option><option value="condemned">Match: Condemned Slot</option><option value="bare">Match: bare hands</option></select></div>
       <div class="option-grid"><label class="tog"><input type="checkbox" id="barrier" checked> Inside the Barrier</label>
 <label class="tog"><input type="checkbox" id="learnOn" checked> Fighters learn</label>
 <label class="tog"><input type="checkbox" id="physical" checked> Physical damage &amp; disarm</label>
@@ -549,10 +549,13 @@ function inside(kind,x,y,mg){
   if(kind==='field')return x>FLD.x0+mg&&x<FLD.x1-mg&&y>FLD.y0+mg*.5&&y<FLD.y1-mg*.5;
   const nx=(x-AR.cx)/(AR.rx-mg),ny=(y-AR.cy)/(AR.ry-mg*.45);return nx*nx+ny*ny<1;
 }
+/* AA-C33: new exhibition venues use the open court collision layout. */
+const VENUES={arena:'The Crucible',ironhold:'The Ironhold',foundry:'Foundry Pit',underworks:'Underworks Ring',ruin:'The Ruin',field:'Forest field'};
+function venueName(kind){return VENUES[kind]||VENUES.arena;}
 function genMap(kind){
-  const m={kind:kind||'arena',obs:[],pat:[]};
+  const m={kind:Object.hasOwn(VENUES,kind)?kind:'arena',obs:[],pat:[]};
   m.sp=m.kind==='field'?[[210,330],[590,312]]:[[AR.cx-140,AR.cy+10],[AR.cx+140,AR.cy-10]];
-  if(m.kind==='arena')return m;
+  if(!['field','ruin'].includes(m.kind))return m;
   const R=(a,b)=>a+Math.random()*(b-a);
   const ok=(x,y,r)=>inside(m.kind,x,y,r+48)&&m.sp.every(([sx,sy])=>Math.hypot(x-sx,y-sy)>r+70)&&m.obs.every(o=>Math.hypot(x-o.x,y-o.y)>r+o.r+38);
   const addO=(n,mk)=>{let tries=0,c=0;while(c<n&&tries<400){tries++;const o=mk();if(ok(o.x,o.y,o.r)){m.obs.push(o);c++;}}};
@@ -2079,13 +2082,55 @@ function paintedHud(m){
  }
  drawArtSprite(ctx,'hud','title',343,12,114,46);
  const left=Math.max(0,(m.limit||240)-m.time);ctx.textAlign='center';ctx.fillStyle='#ffe6b2';ctx.font='800 24px "Barlow Condensed",Impact,sans-serif';ctx.fillText(Math.floor(left/60)+':'+String(Math.floor(left%60)).padStart(2,'0'),400,42);
- ctx.font='700 12px "Barlow Condensed",sans-serif';ctx.fillText(m.ot?'OVERTIME':'THE CRUCIBLE',400,69);
+ ctx.font='700 12px "Barlow Condensed",sans-serif';ctx.fillText(m.ot?'OVERTIME':venueName(m.map?.kind).toUpperCase(),400,69);
  drawArtSprite(ctx,'hud','bottom',0,477,800,23);
  ctx.restore();return true;
 }
 
+/* Render-only venue scenery; cached independently by each camera. */
+function venueBackdrop(g,kind,wide){
+ const pit=kind==='foundry',under=kind==='underworks',iron=kind==='ironhold';
+ const top=wide?168:350,wall=wide?151:344;
+ const pal=pit?['#171c21','#45423b','#67523b','#323839','#ef9e43']:under?['#11181c','#293c3d','#50534c','#303b3b','#6cb7b3']:iron?['#27343c','#53616a','#74736a','#495052','#e4c591']:['#202a31','#555c5c','#817b69','#4f5048','#ddbc83'];
+ const rnd=i=>((Math.sin(i*91.71+13.9)*43758.5453)%1+1)%1;
+ const grad=(y0,y1,a,b)=>{const q=g.createLinearGradient(0,y0,0,y1);q.addColorStop(0,a);q.addColorStop(1,b);return q;};
+ const line=(x,y,X,Y,c,w=1)=>{g.strokeStyle=c;g.lineWidth=w;g.beginPath();g.moveTo(x,y);g.lineTo(X,Y);g.stroke();};
+ const rect=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(x,y,w,h);};
+ const ellipse=(x,y,rx,ry,c)=>{g.fillStyle=c;g.beginPath();g.ellipse(x,y,rx,ry,0,Math.PI*2);g.fill();};
+ const glow=(x,y,c,r)=>{const q=g.createRadialGradient(x,y,0,x,y,r);q.addColorStop(0,c);q.addColorStop(1,'rgba(0,0,0,0)');rect(x-r,y-r,r*2,r*2,q);};
+ rect(0,0,800,500,grad(0,500,pal[0],pal[1]));
+ if(!under){
+  for(let i=0;i<20;i++){const x=i*45-20,h=22+rnd(i)*82;rect(x,95-h,34,h,'#222b30');if(i%3===0)rect(x+9,95-h-20,7,22,'#252d30');for(let j=0;j<3;j++)if(rnd(i*5+j)>.5)rect(x+5+j*8,91-h*.5,3,7,'#78786a');}
+ }else{
+  for(let i=0;i<9;i++){const x=i*100;rect(x,0,24,wall,'#1b2326');line(x+24,22,x+96,22,'#56605b',5);line(x+25,30,x+85,wall*.7,'#323f40',7);}
+ }
+ const rows=pit?2:under?3:iron?4:6,base=wide?66:100,step=(wall-base-24)/rows;
+ for(let row=0;row<rows;row++){
+  const y=base+row*step;rect(0,y,800,Math.max(9,step),'#23292c');rect(0,y+step-3,800,3,pal[1]);
+  for(let i=0;i<75;i++){const x=i*11+rnd(i+row*81)*7,h=Math.min(step*.68,5+rnd(i+row*91)*9);ellipse(x,y+step*.38,2.2,Math.max(1.4,h*.28),['#6d6b61','#949083','#4a5050','#aa9d87'][(i+row)%4]);rect(x-2,y+step*.50,5,Math.max(2,h*.45),'#42484a');}
+ }
+ const beamY=wall-28;rect(0,beamY,800,29,'#262e31');rect(0,beamY,800,3,pal[1]);
+ const spacing=pit?100:under?133:iron?160:100;
+ for(let x=0;x<800;x+=spacing){rect(x+4,wall-77,14,77,'#222a2e');rect(x+4,wall-77,3,77,pal[1]);if(pit||under)line(x+18,wall-70,x+spacing-8,wall-31,'#4e5657',4);}
+ for(const x of [76,724]){
+  if(pit){rect(x-17,wall-83,34,68,'#20292d');rect(x-12,wall-64,24,38,'#a45e29');glow(x,wall-47,'rgba(239,137,51,.43)',65);for(let i=0;i<4;i++)line(x-10+i*6,wall-64,x-10+i*6,wall-26,'#2b2928',2);}
+  else{rect(x-5,wall-70,10,70,'#222a2c');rect(x-17,wall-76,34,9,pal[4]);glow(x,wall-72,under?'rgba(100,192,180,.25)':'rgba(238,211,161,.23)',55);}
+ }
+ if(under){for(const y of [20,40]){line(0,y,800,y,'#3b4849',8);line(0,y-2,800,y-2,'#65706b',2);}}
+ else if(iron){for(const x of [20,780]){rect(x-12,wall-115,24,115,'#353f45');rect(x-17,wall-116,34,9,'#70797c');}}
+ else if(!pit){for(const x of [160,640]){rect(x-6,wall-96,12,96,'#3e4647');rect(x-26,wall-99,52,12,'#d5c29b');glow(x,wall-93,'rgba(243,219,168,.19)',80);}}
+ if(wide){ellipse(AR.cx,AR.cy,AR.rx+12,AR.ry+12,'#1e2528');g.save();g.beginPath();g.ellipse(AR.cx,AR.cy,AR.rx,AR.ry,0,Math.PI*2);g.clip();}
+ rect(0,top,800,500-top,grad(top,500,pal[2],pal[3]));
+ if(!pit&&!under){textureTile(g,'stoneFloor',0,top,800,500-top,190,85,.23);for(let i=0;i<350;i++)rect(rnd(i+31)*800,top+rnd(i+431)*(500-top),1+rnd(i)*3,1,'rgba(35,37,34,.16)');}
+ else{for(let i=0;i<10;i++){const y=top+(500-top)*i/10;line(0,y,800,y,'#242d30',1.4);}for(let x=-200;x<=1000;x+=100)line(wide?x:400+(x-400)*.5,top,x,500,'#333a3a',1.1);for(let i=0;i<70;i++)ellipse(rnd(i+101)*800,top+rnd(i+401)*(500-top),1.4,.8,'#807b6a');}
+ if(wide){g.restore();g.strokeStyle=pal[4];g.globalAlpha=.6;g.lineWidth=2;g.beginPath();g.ellipse(AR.cx,AR.cy,AR.rx+2,AR.ry+2,0,Math.PI*2);g.stroke();g.globalAlpha=1;}
+ else{line(0,top,800,top,pal[4],2);for(let x=0;x<800;x+=40)if(pit)line(x,top,x+15,top+12,'#8a7350',3);}
+ const signY=wide?8:86;rect(300,signY,200,25,'#151c20dd');g.font='800 15px "Barlow Condensed",Impact,sans-serif';g.textAlign='center';g.fillStyle=pal[4];g.fillText(venueName(kind).toUpperCase(),400,signY+18,190);
+}
+
 function drawBg(g){
   const map=CURMAP||{kind:'arena',pat:[]};
+  if(['ironhold','foundry','underworks'].includes(map.kind)||(map.kind==='arena'&&artOn())){g.save();try{venueBackdrop(g,map.kind,true);return;}catch(e){console.warn('Venue fallback',e);}finally{g.restore();}}
   if(artOn()){g.save();try{industrialStage(g,map.kind,true);for(const p of map.pat||[])drawPatch(g,p);return;}catch(e){console.warn('Arena art fallback',e);}finally{g.restore();}}
   if(map.kind==='field'){drawField(g,map);return;}
   drawArena(g);arenaFloorTexture(g,map.kind);
@@ -2443,6 +2488,7 @@ function drawParticle(p){
 /* AA-C16: side-on projection of the same match. No state/position changes.
    The terrain is an illustrative stage backdrop; match collision still uses the original map. */
 function classicBackdrop(g,kind){
+ if(['ironhold','foundry','underworks'].includes(kind)||(kind==='arena'&&artOn())){g.save();try{venueBackdrop(g,kind,false);return;}catch(e){console.warn('Venue fallback',e);}finally{g.restore();}}
  if(artOn()){g.save();try{industrialStage(g,kind,false);return;}catch(e){console.warn('Arcade art fallback',e);}finally{g.restore();}}
  const forest=kind==='field',ruin=kind==='ruin',sky=g.createLinearGradient(0,0,0,420);
  sky.addColorStop(0,forest?'#101e21':'#11131b');sky.addColorStop(.6,forest?'#243b35':'#393136');sky.addColorStop(1,forest?'#53604a':'#594339');
@@ -2510,7 +2556,7 @@ function classicHud(m){
  }
  const left=Math.max(0,(m.limit||240)-m.time),mm=Math.floor(left/60),ss=String(Math.floor(left%60)).padStart(2,'0');
  ctx.textAlign='center';ctx.font='800 32px "Barlow Condensed",Impact,sans-serif';ctx.fillStyle=left<30?'#f6ae63':'#e6cda0';ctx.fillText(mm+':'+ss,400,48);
- ctx.font='700 12px "Barlow Condensed",sans-serif';ctx.fillStyle='#c3ad8b';ctx.fillText(m.ot?'OVERTIME':'THE CRUCIBLE',400,70);
+ ctx.font='700 12px "Barlow Condensed",sans-serif';ctx.fillStyle='#c3ad8b';ctx.fillText(m.ot?'OVERTIME':venueName(m.map?.kind).toUpperCase(),400,70);
  if(m.preview){ctx.font='800 32px "Barlow Condensed",Impact,sans-serif';ctx.fillStyle='#e6cda0';ctx.fillText('RING THE BELL',400,112);}
  ctx.restore();
 }
@@ -2518,7 +2564,7 @@ function arcadeTitle(m){
  if(!showmanship(m)||arcadeShow.owner!==m)return;
  const intro=arcadeShow.intro,post=m.post||0;
  let title='',sub='',alpha=1;
- if(intro>0){title=intro>.43?'THE CRUCIBLE':'FIGHT';sub=intro>.43?m.f[0].nm.toUpperCase()+'  VS  '+m.f[1].nm.toUpperCase():'';alpha=Math.min(1,intro*8);}
+ if(intro>0){title=intro>.43?venueName(m.map?.kind).toUpperCase():'FIGHT';sub=intro>.43?m.f[0].nm.toUpperCase()+'  VS  '+m.f[1].nm.toUpperCase():'';alpha=Math.min(1,intro*8);}
  else if(m.over&&post<1.1){title=m.draw?'DRAW':m.f.some(p=>p.down&&!p.fled)?'BOUT OVER':'TIME / DECISION';sub=m.winner?m.winner.nm.toUpperCase()+' WINS':'NO WINNER';alpha=Math.min(1,(1.1-post)*8);}
  if(!title)return;
  ctx.save();ctx.globalAlpha=alpha;
