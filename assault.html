@@ -4220,7 +4220,7 @@ defCls();size();changed();loadArenaAssets();loadPaintedArt();
 /* ASHFALL ASSAULT — derivative mode. Original Arena engine, model and art functions remain intact. */
 (()=>{
  const panel=document.createElement('main');panel.id='assaultMode';
- panel.innerHTML='<header><div><small>ASHFALL // ARENA ENGINE · 0.7</small><h1>ASSAULT</h1><p>Fictional squad exhibition · live simulation</p></div><a href="index.html">Return to Arena</a></header><details class="a-setup" open><summary>Battle setup</summary><div class="a-controls"><label>Wardens <select id="aFriendly"><option>4</option><option>8</option><option selected>12</option></select></label><label>Opposition <select id="aEnemy"><option>6</option><option selected>12</option><option>18</option><option>24</option></select></label><label>Venue <select id="aVenue"><option value="ruin">Ruined district</option><option value="field">Forest field</option><option value="foundry">Foundry</option></select></label><button id="aStart">Deploy / restart</button></div></details><div class="a-controls a-play"><button id="aPause">Pause</button><label>Speed <select id="aSpeed"><option value=".5">½×</option><option value="1" selected>1×</option><option value="2">2×</option></select></label><label>View <select id="aCamera"><option value="1">Wide</option><option value="1.35">Close</option><option value="1.7">Detail</option></select></label><label><input id="aLabels" type="checkbox"> Labels</label></div><div class="a-status"><b id="aLeft">Wardens</b><span id="aClock">READY</span><b id="aRight">Opposition</b></div><div id="aStage"></div><p id="aNotice" role="status">Original Arena articulated model system · select Deploy to start.</p><details><summary>Personnel</summary><div id="aRoster"></div></details><details><summary>Event history</summary><div id="aLog"></div></details><details><summary>Arcade behavior rules</summary><p>Each avatar owns one cover slot. Movement is between assigned game positions, never a chase. Arrive before attacking. Cover reduces abstract HP loss. Attacks have a recovery timer; opponents are randomly chosen for game balance. Victory occurs when one team has no active avatars; the clock can produce a draw.</p></details>';
+ panel.innerHTML='<header><div><small>ASHFALL // ARENA ENGINE · 0.7.1</small><h1>ASSAULT</h1><p>Fictional squad exhibition · live simulation</p></div><a href="index.html">Return to Arena</a></header><details class="a-setup" open><summary>Battle setup</summary><div class="a-controls"><label>Wardens <select id="aFriendly"><option>4</option><option>8</option><option selected>12</option></select></label><label>Opposition <select id="aEnemy"><option>6</option><option selected>12</option><option>18</option><option>24</option></select></label><label>Venue <select id="aVenue"><option value="ruin">Ruined district</option><option value="field">Forest field</option><option value="foundry">Foundry</option></select></label><button id="aStart">Deploy / restart</button></div></details><div class="a-controls a-play"><button id="aPause">Pause</button><label>Speed <select id="aSpeed"><option value=".5">½×</option><option value="1" selected>1×</option><option value="2">2×</option></select></label><label>View <select id="aCamera"><option value="1">Wide</option><option value="1.35">Close</option><option value="1.7">Detail</option></select></label><label><input id="aLabels" type="checkbox"> Labels</label></div><div class="a-status"><b id="aLeft">Wardens</b><span id="aClock">READY</span><b id="aRight">Opposition</b></div><div id="aStage"></div><p id="aPositions" role="status"></p><p id="aNotice" role="status">Original Arena articulated model system · select Deploy to start.</p><details><summary>Personnel</summary><div id="aRoster"></div></details><details><summary>Event history</summary><div id="aLog"></div></details><details><summary>Arcade behavior rules</summary><p>Each avatar owns one cover slot. Movement is between assigned game positions, never a chase. Arrive before attacking. Cover reduces abstract HP loss. Attacks have a recovery timer; opponents are randomly chosen for game balance. Victory occurs when one team has no active avatars; the clock can produce a draw.</p></details>';
  const style=document.createElement('style');style.textContent='body.assault-mode > :not(#assaultMode):not(script):not(style){display:none!important}body.assault-mode{background:#111518;color:#e5ded0;margin:0}#assaultMode{max-width:1200px;margin:auto;padding:12px;font:15px system-ui,sans-serif}#assaultMode header{display:flex;justify-content:space-between;align-items:center;gap:10px;background:none;padding:6px 0}#assaultMode h1{font-size:34px;margin:0;letter-spacing:.12em;color:#e9e4da}#assaultMode p{margin:4px 0 10px;color:#b6b8b6}#assaultMode small{color:#a9b9c0;letter-spacing:.12em}#assaultMode a{color:#c6d6df}#assaultMode .a-controls,#assaultMode .a-status{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:8px;background:#20272b;border:1px solid #394348;border-radius:6px;margin:8px 0}#assaultMode .a-status{justify-content:space-between}#assaultMode button,#assaultMode select{background:#303b42;color:#fff;border:1px solid #52616a;padding:8px;border-radius:4px;font:inherit}#assaultMode label{display:flex;align-items:center;gap:5px}#assaultMode #aStage{background:#171c1e;border:1px solid #52616a;overflow:hidden;border-radius:6px}#assaultMode canvas{display:block;width:100%;height:auto;aspect-ratio:8/5}#assaultMode #aLeft{color:#c4dce9}#assaultMode #aRight{color:#f19c82}#assaultMode #aRoster{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:5px;margin-top:8px}#assaultMode .a-unit{background:#22292e;border:1px solid #3d494e;padding:6px;font-size:12px;border-radius:4px}#assaultMode .a-unit.down{opacity:.5}#assaultMode #aLog{max-height:210px;overflow:auto;font-size:12px}#assaultMode details{margin:8px 0}#assaultMode .a-setup summary{color:#c4cdd1;font-size:13px;cursor:pointer}#assaultMode .a-play{padding:6px;gap:6px}#assaultMode .a-play label{font-size:13px}#assaultMode header p{font-size:12px}#assaultMode #aNotice{font-size:12px}#assaultMode #aStage{touch-action:pan-y}#assaultMode .a-unit{cursor:pointer}#assaultMode .a-unit.selected{border-color:#b9d9eb} @media(max-width:600px){#assaultMode{padding:7px}#assaultMode h1{font-size:27px}#assaultMode header{padding:0}#assaultMode button,#assaultMode select{padding:6px;font-size:13px}#assaultMode .a-controls{gap:6px;padding:6px;margin:5px 0}#assaultMode .a-status{font-size:13px;padding:7px;margin:5px 0}#assaultMode header p{display:none}}';
  document.head.append(style);document.body.append(panel);document.body.classList.add('assault-mode');$('aStage').append(cv);cv.setAttribute('aria-label','Assault squad battle view');
  document.title='Ashfall: Assault — Arena engine';running=false;arenaRunToken++;viewMode='arena';
@@ -4294,15 +4294,19 @@ defCls();size();changed();loadArenaAssets();loadPaintedArt();
 
  /* Assault arcade rules v1. Fixed stage slots and abstract HP dice; not a real-world tactics model. */
  function arcadeSlots(side,count){
+  // Screen-space exhibition slots; preserve a clear center and avoid stacked silhouettes.
+  const cols=count>18?6:count>12?5:4,rows=Math.ceil(count/cols);
+  const dx=250/Math.max(1,cols-1),dy=rows>1?240/(rows-1):0;
   return Array.from({length:count},(_,i)=>{
-   const row=Math.floor(i/4),col=i%4;
-   return {id:side+':'+i,x:side===0?92+col*78:708-col*78,y:222+row*46};
+   const row=Math.floor(i/cols),col=i%cols;
+   const x=75+col*dx,y=rows===1?345:225+row*dy;
+   return {id:side+':'+i,x:side===0?x:800-x,y};
   });
  }
  function initializeArcade(m,random=Math.random){
   for(const side of [0,1]){
    const team=m.f.filter(p=>p.side===side),slots=arcadeSlots(side,team.length);
-   team.forEach((p,i)=>{const slot=slots[i];p.coverSlot=slot;p.arcadeState='MOVING';p.x=slot.x+(side===0?-32:32);p.y=slot.y;p.arcadeNext=.5+random()*1.5;p.arcadeAnim=0;p.mv=false;p.state='idle';});
+   team.forEach((p,i)=>{const slot=slots[i];p.coverSlot=slot;p.arcadeState='MOVING';p.x=slot.x+(side===0?-18:18);p.y=slot.y;p.arcadeNext=.5+random()*1.5;p.arcadeAnim=0;p.mv=false;p.state='idle';});
   }
   m.map.obs=[]; // Only fixed stage-slot props are drawn in this mode.
   m.arcadeClock=0;
@@ -4319,7 +4323,8 @@ defCls();size();changed();loadArenaAssets();loadPaintedArt();
     if(d<=n+.01){p.x=slot.x;p.y=slot.y;p.mv=false;p.arcadeState='COVER';}
     continue;
    }
-   p.mv=false;
+   // Hold the assigned display slot; no duel AI, pursuit or collision drift.
+   p.x=slot.x;p.y=slot.y;p.mv=false;
    if(p.arcadeAnim>0){p.arcadeAnim=Math.max(0,p.arcadeAnim-dt);p.state=p.arcadeAnim>.13?'wind':'rec';p.t=p.arcadeAnim;p.wdur=.30;}
    else {p.state='idle';p.t=0;}
    if(m.time<p.arcadeNext)continue;
@@ -4362,12 +4367,15 @@ defCls();size();changed();loadArenaAssets();loadPaintedArt();
  function drawStatus(){if(!match)return;const fs=match.f;
   $('aLeft').textContent='Wardens '+fs.filter(p=>p.side===0&&!p.down).length+'/'+fs.filter(p=>p.side===0).length;
   $('aRight').textContent='Opposition '+fs.filter(p=>p.side===1&&!p.down).length+'/'+fs.filter(p=>p.side===1).length;
+  const moving=fs.filter(p=>!p.down&&p.arcadeState==='MOVING').length,covered=fs.filter(p=>!p.down&&p.arcadeState==='COVER').length;
+  $('aPositions').textContent='0.7.1 · '+covered+' at cover · '+moving+' moving · '+fs.filter(p=>p.down).length+' down';
   $('aClock').textContent=match.over?(match.draw?'DRAW':match.winner?.side===0?'WARDENS WIN':'OPPOSITION WINS'):Math.floor(match.time/60)+':'+String(Math.floor(match.time%60)).padStart(2,'0');
   $('aRoster').innerHTML=fs.map((p,i)=>'<div data-unit="'+i+'" class="a-unit'+(p.down?' down':'')+(p===selected?' selected':'')+'"><b>'+esc(p.nm)+'</b><br>'+(p.side===0?'WARDEN':'OPPOSITION')+' · '+(p.down?'DOWN':Math.round(100*p.hp/p.max)+'% HP · '+(p.arcadeState||'READY'))+'</div>').join('');
   $('aLog').innerHTML=events.slice().reverse().map(e=>'<div>'+esc(e.msg)+'</div>').join('');
  }
  function createSquad(){try{
   const n0=Number($('aFriendly').value),n1=Number($('aEnemy').value),kind=$('aVenue').value;
+  const modelScale=Math.max(n0,n1)>18?'76':Math.max(n0,n1)>12?'85':'100';$('scaleR').value=modelScale;$('scaleB').value=modelScale;
   const roster=generateRecruits((Math.random()*4294967296)>>>0,48);
   if(!Array.isArray(roster)||roster.length<n0+n1)throw Error('Arena recruit generator returned insufficient roster');
   const defs=roster.slice(0,n0+n1).map((d,i)=>({...d,id:'assault-'+i+'-'+d.id,assaultSide:true,armour:i<n0?3:2,cls:'Gunner',weapon:'fists',off:undefined,configs:undefined,ranged:[{n:i<n0?'Revenant':'Carbine',gun:true}],stats:i<n0?[7,7,8,5,7,5,8,8,0,5]:[5,5,5,4,5,4,5,5,0,4]}));
