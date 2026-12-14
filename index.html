@@ -29,7 +29,7 @@ header p{margin:4px 0 0;color:var(--dim);font-size:15px}
 </style>
 <header class="wrap">
   <h1>The Crucible · fight simulator</h1>
-  <small style="color:var(--gold)">CURRENT BUILD · Connected Exchanges 01</small>
+  <small style="color:var(--gold)">CURRENT BUILD · Weapon Grip 02</small>
   <p>Ashmere · Year 755. Put two fighters in, ring the bell, and let their stats fight it out.</p>
 </header>
 
@@ -2305,6 +2305,8 @@ function weaponFlowPose(p,g,P,v){
 }
 function poseOf(p,T){
   let g=guardPose(p);
+  // Distinct heavy-weapon silhouettes instead of an empty-hand guard.
+  if(p.wk==='axe'||p.wk==='heavy')g=withP(g,{uF:.92,fF:-.18,wF:-1.0,uB:1.12,fB:-.45});
   const weaponFlow=weaponFlowProfile(p);
   if(weaponFlow)weaponGuardMotion(g,p,T,weaponFlow);
   const signature=motionSignature(p);
@@ -2357,22 +2359,41 @@ const pt=(x,y,ang,l)=>[x+Math.cos(ang)*l,y+Math.sin(ang)*l];
 // Keep the secondary visual hand on the actual drawn handle. If the desired
 // anchor is out of reach, move the shared visual grip into the overlap of
 // the two arm reach envelopes. No simulation positions are touched.
+// Shared visual grip geometry, in the same local units as drawWeapon.
+// A handle extends behind the lead hand and the second hand stays on it.
+function gripGeometry(wk){
+ const len=W[wk]?.len||0;
+ if(wk==='axe')return {tail:Math.max(12,len*.60),back:9};
+ if(wk==='heavy')return {tail:Math.max(11,len*.55),back:8};
+ if(wk==='greatsword')return {tail:10,back:7};
+ if(wk==='spear')return {tail:len*.55,back:len*.42};
+ if(wk==='polesword')return {tail:len*.35,back:len*.27};
+ return {tail:4,back:0};
+}
 function visualWeaponGrip(shF,shB,front,ang,back,L){
  const radius=L.ua+L.fa-.05,ux=Math.cos(ang),uy=Math.sin(ang);
- const c1=shF,c2=[shB[0]+ux*back,shB[1]+uy*back],d=Math.hypot(c2[0]-c1[0],c2[1]-c1[1]);
- let grip=[front[0],front[1]];
- const clampTo=(q,c)=>{const dx=q[0]-c[0],dy=q[1]-c[1],r=Math.hypot(dx,dy);return r>radius?[c[0]+dx*radius/r,c[1]+dy*radius/r]:q;};
- if(d<=2*radius){
-  grip=clampTo(grip,c1);grip=clampTo(grip,c2);
-  if(Math.hypot(grip[0]-c1[0],grip[1]-c1[1])>radius+.001){
-   const mid=[(c1[0]+c2[0])*.5,(c1[1]+c2[1])*.5],r=Math.sqrt(Math.max(0,radius*radius-d*d*.25)),nx=d>1e-6?-(c2[1]-c1[1])/d:0,ny=d>1e-6?(c2[0]-c1[0])/d:1;
-   const side=(front[0]-mid[0])*nx+(front[1]-mid[1])*ny>=0?1:-1;
-   grip=[mid[0]+nx*r*side,mid[1]+ny*r*side];
-  }
+ // Reduce separation only when the current projected shoulders cannot
+ // physically reach both anchors; both hands still remain on the shaft.
+ const centers=b=>[shB[0]+ux*b,shB[1]+uy*b];
+ let c2=centers(back);
+ while(Math.hypot(c2[0]-shF[0],c2[1]-shF[1])>2*radius-.02&&back>.05){back*=.85;c2=centers(back);}
+ const c1=shF,d=Math.hypot(c2[0]-c1[0],c2[1]-c1[1]);
+ const dist=(q,c)=>Math.hypot(q[0]-c[0],q[1]-c[1]);
+ const project=(q,c)=>{const n=dist(q,c);return n>radius?[c[0]+(q[0]-c[0])*radius/n,c[1]+(q[1]-c[1])*radius/n]:q;};
+ let grip=front;
+ if(dist(front,c1)>radius||dist(front,c2)>radius){
+  const candidates=[project(front,c1),project(front,c2)].filter(q=>dist(q,c1)<=radius+1e-6&&dist(q,c2)<=radius+1e-6);
+  if(d>1e-7&&d<=2*radius){const mx=(c1[0]+c2[0])/2,my=(c1[1]+c2[1])/2,h=Math.sqrt(Math.max(0,radius*radius-d*d/4)),nx=-(c2[1]-c1[1])/d,ny=(c2[0]-c1[0])/d;
+   candidates.push([mx+nx*h,my+ny*h],[mx-nx*h,my-ny*h]);}
+  grip=candidates.length?candidates.reduce((a,b)=>dist(a,front)<dist(b,front)?a:b):project(front,c1);
  }
  const rear=[grip[0]-ux*back,grip[1]-uy*back];
- const a=ik(...shF,...grip,L.ua,L.fa),b=ik(...shB,...rear,L.ua,L.fa);
- return {elF:a[0],haF:a[1],elB:b[0],haB:b[1]};
+ // Choose elbow bend nearest the original arm pose; keep contact exact.
+ const a=ik(shF[0],shF[1],grip[0],grip[1],L.ua,L.fa),b=ik(shB[0],shB[1],rear[0],rear[1],L.ua,L.fa);
+ return {elF:a[0],haF:grip,elB:b[0],haB:rear};
+}
+function twoHandGrip(p,T,shooting){
+ return !shooting&&!p.down&&!p.grapple&&!p.retrieving&&!(match.over&&match.winner===p)&&gripGeometry(p.wk).back>0;
 }
 // Track the actual projected drawing segments, not inferred hitboxes.
 // Overlapping visible weapon strokes produce cosmetic sparks only.
@@ -2553,14 +2574,9 @@ function originalFighter(p){
   let elF=pt(shF[0],shF[1],P.uF,L.ua),haF=pt(elF[0],elF[1],P.fF,L.fa);
   const wk=p.wk,fm=fam(wk),wAng=P.fF+P.wF,shooting=(p.swing==='shoot')&&(p.state!=='idle');
   let elB=pt(shB[0],shB[1],P.uB,L.ua),haB=pt(elB[0],elB[1],P.fB,L.fa);
-  const twoHand=!shooting&&!p.down&&(fm==='spear'||fm==='two')&&T-p.hurtAt>.3&&!(p.poseK&&T-p.poseAt<.6)&&!(match.over&&match.winner===p);
+  const twoHand=twoHandGrip(p,T,shooting);
   if(twoHand){
-    if(weaponFlowProfile(p)){const back=fm==='spear'?W[wk].len*s*.42:wk==='polesword'?W[wk].len*s*.27:wk==='greatsword'?6*s:4*s;
-      const r=visualWeaponGrip(shF,shB,haF,wAng,back,L);elF=r.elF;haF=r.haF;elB=r.elB;haB=r.haB;
-    }else{
-      const back=fm==='spear'?W[wk].len*s*.42:7*s;
-      const r=ik(shB[0],shB[1],haF[0]-Math.cos(wAng)*back,haF[1]-Math.sin(wAng)*back,L.ua,L.fa);elB=r[0];haB=r[1];
-    }
+    const r=visualWeaponGrip(shF,shB,haF,wAng,gripGeometry(wk).back*s,L);elF=r.elF;haF=r.haF;elB=r.elB;haB=r.haB;
   }
   const dark='rgba(0,0,0,.35)';
   // back leg + back arm (behind)
@@ -2697,8 +2713,8 @@ function modelBoot(m,ankle,toe,far){
   if(sculpted()){seg([[-H*.022,-H*.035],[len*.45,-H*.025]],Math.max(.45,H*.009),'#8a7e68');for(let i=0;i<3;i++)seg([[len*(.27+i*.16),H*.011],[len*(.27+i*.16),H*.020]],Math.max(.45,H*.008),'#161515');}
   ctx.restore();
 }
-function modelHand(m,wrist,elbow,far,open=false){
-  const H=m.H,ang=Math.atan2(wrist[1]-elbow[1],wrist[0]-elbow[0]);
+function modelHand(m,wrist,elbow,far,open=false,gripAngle=null){
+  const H=m.H,ang=gripAngle===null?Math.atan2(wrist[1]-elbow[1],wrist[0]-elbow[0]):gripAngle+Math.PI/2;
   ctx.save();if(far)ctx.globalAlpha*=.72;ctx.translate(wrist[0],wrist[1]);ctx.rotate(ang);
   modelOval([0,0],H*(open?.035:.043),H*.032,m.a?m.boot:m.skin,m.outline,H*.01);
   modelSegment([-H*.025,-H*.018],[H*.021,-H*.018],H*.009,H*.006,m.a?m.metal:m.skin,m.a?m.metalLight:'#ddc4a7',H);
@@ -2863,14 +2879,9 @@ function articulatedFighter(p){
   let elF=pt(shF[0],shF[1],P.uF,L.ua),haF=pt(elF[0],elF[1],P.fF,L.fa);
   const wk=p.wk,fm=fam(wk),wAng=P.fF+P.wF,shooting=(p.swing==='shoot')&&(p.state!=='idle');
   let elB=pt(shB[0],shB[1],P.uB,L.ua),haB=pt(elB[0],elB[1],P.fB,L.fa);
-  const twoHand=!shooting&&!p.down&&(fm==='spear'||fm==='two')&&T-p.hurtAt>.3&&!(p.poseK&&T-p.poseAt<.6)&&!(match.over&&match.winner===p);
+  const twoHand=twoHandGrip(p,T,shooting);
   if(twoHand){
-    if(weaponFlowProfile(p)){const back=fm==='spear'?W[wk].len*s*.42:wk==='polesword'?W[wk].len*s*.27:wk==='greatsword'?6*s:4*s;
-      const r=visualWeaponGrip(shF,shB,haF,wAng,back,L);elF=r.elF;haF=r.haF;elB=r.elB;haB=r.haB;
-    }else{
-      const back=fm==='spear'?W[wk].len*s*.42:7*s;
-      const r=ik(shB[0],shB[1],haF[0]-Math.cos(wAng)*back,haF[1]-Math.sin(wAng)*back,L.ua,L.fa);elB=r[0];haB=r[1];
-    }
+    const r=visualWeaponGrip(shF,shB,haF,wAng,gripGeometry(wk).back*s,L);elF=r.elF;haF=r.haF;elB=r.elB;haB=r.haB;
   }
   if(linked&&p.grapple.phase!=='ground'&&physicalMotionOn(p)){const r=pairedVisualHands(p,T,H,face,lift,cue.recoil,shF,shB,L);elF=r.elF;haF=r.haF;elB=r.elB;haB=r.haB;}
   else if(linked&&p.grapple.phase!=='ground'){const other=p.grapple.a===p?p.grapple.b:p.grapple.a,midx=(p.x+other.x)*.5,midy=(p.y+other.y)*.5-H*.63;
@@ -2899,7 +2910,7 @@ function articulatedFighter(p){
     if(shooting)drawGun(haF[0],haF[1],P.fF,s);
     else heldWeapon(p,haF,wAng,s,T,p.sp&&p.state==='wind');
   }
-  if(shaped){if(twoHand){modelShoulder(m,shB,true);modelLimb(m,shB,elB,haB,'arm',true);}modelHand(m,haB,elB,true);modelShoulder(m,shF,false);modelLimb(m,shF,elF,haF,'arm',false);modelHand(m,haF,elF,false,wk==='fists'&&p.state==='idle');}
+  if(shaped){if(twoHand){modelShoulder(m,shB,true);modelLimb(m,shB,elB,haB,'arm',true);}modelHand(m,haB,elB,true,false,twoHand?wAng:null);modelShoulder(m,shF,false);modelLimb(m,shF,elF,haF,'arm',false);modelHand(m,haF,elF,false,wk==='fists'&&p.state==='idle',!p.down&&!p.grapple&&!p.retrieving&&!shooting&&rigidWeapon(p)?wAng:null);}
   else{if(twoHand)seg([shB,elB,haB],lw,col);seg([shF,elF,haF],lw,col);ctx.fillStyle=col;[haF,haB].forEach(h=>{ctx.beginPath();ctx.arc(h[0],h[1],lw*.75,0,7);ctx.fill();});}
   if(p.condition){const spots={head:hd,torso:waist,armF:elF,armB:elB,legF:kneeF,legB:kneeB};for(const k of DAMAGE_ZONES){const level=p.condition[k];if(level){const p0=spots[k];jointMark(p0[0],p0[1],Math.max(2,lw*.85),['','#ecc06d','#d87c4b','#a64640'][level]);if(cuesOn()){ctx.strokeStyle=['','#ecc06d','#d87c4b','#a64640'][level];ctx.lineWidth=1;ctx.beginPath();ctx.arc(p0[0],p0[1],Math.max(4,lw*1.35),0,Math.PI*2);ctx.stroke();}}}}
   // A small joint highlight helps the limbs read at arena scale.
@@ -3037,7 +3048,7 @@ function detailedWeapon(k,hx,hy,a,s,charging){
  const steel='#b8c0c5',light='#eff1e8',dark='#555d64',edge='#25292b',wood='#705239';
  if(blade){
   const wide=k==='greatsword'?2.7:k==='thrust'?1.9:k==='knife'||k==='short'?1.05:1.65;
-  const gripTail=k==='greatsword'&&$('weaponFlow').checked?-8:-4;
+  const gripTail=-gripGeometry(k).tail;
   modelPoly([[gripTail,-1.3],[1,-1.3],[1,1.3],[gripTail,1.3]],wood,edge,.55);modelOval([gripTail,0],1.2,1.35,dark,edge,.55);
   modelPoly([[.3,-wide],[L*.81,-wide*.83],[L,0],[L*.81,wide*.83],[.3,wide]],sculpted()?modelLight([0,-wide],[0,wide],steel,light):steel,edge,.6);
   modelPoly([[1,-wide*.7],[L*.80,-wide*.58],[L,0],[2,0]],light,null);
@@ -3048,7 +3059,7 @@ function detailedWeapon(k,hx,hy,a,s,charging){
  }else if(k==='claws'){
   for(let i=-1;i<=1;i++)modelPoly([[0,i*2],[L*.65,i*2-.7],[L,i*3],[L*.65,i*2+.5]],light,edge,.5);
  }else{
-  const tail=k==='spear'?-L*.55:k==='polesword'?-L*.35:-5,tip=k==='spear'?L*.50:k==='polesword'?L*.4:L*.96;
+  const tail=-gripGeometry(k).tail,tip=k==='spear'?L*.50:k==='polesword'?L*.4:L*.96;
   modelPoly([[tail,-1.1],[tip,-1.1],[tip,1.1],[tail,1.1]],wood,edge,.6);seg([[tail,-.45],[tip,-.45]],.55,'#b18c61');
   if(k==='axe'){modelPoly([[tip-4,-1],[tip-6,-8],[tip+4,-10],[tip+6,-5],[tip+2,2],[tip-3,2]],steel,edge,.7);modelPoly([[tip-6,-8],[tip+4,-10],[tip+5,-7],[tip-3,-5]],light,null);}
   else if(k==='heavy'){modelPoly([[tip-5,-4],[tip+4,-5],[tip+6,0],[tip+3,5],[tip-5,4]],dark,edge,.7);modelPoly([[tip-5,-4],[tip+4,-5],[tip+3,-2],[tip-4,-1]],steel,null);}
@@ -3072,10 +3083,10 @@ function drawWeapon(k,hx,hy,a,s,charging){
     case 'shortsword':ln(hx,hy,...tip(1),steel,2.4*s);guard(3*s,'#8a6a40');break;
     case 'sword':ln(hx,hy,...tip(1),steel,2.6*s);guard(4*s,'#8a6a40');break;
     case 'thrust':ln(hx,hy,...tip(1),steel,3*s);guard(5*s,'#8a6a40');break;
-    case 'greatsword':ln(hx-c*6*s,hy-n*6*s,...tip(1),steel,3.6*s);guard(5*s,'#8a6a40');break;
+    case 'greatsword':ln(hx-c*gripGeometry(k).tail*s,hy-n*gripGeometry(k).tail*s,hx,hy,'#705239',3*s);ln(hx,hy,...tip(1),steel,3.6*s);guard(5*s,'#8a6a40');break;
     case 'blades':case 'bladeside':ln(hx,hy,...tip(1),steel,2.4*s);break;
-    case 'heavy':{ln(hx-c*5*s,hy-n*5*s,...tip(1),'#6b4a2e',3.5*s);const [x,y]=tip(1);ctx.fillStyle='#4b4b4b';ctx.beginPath();ctx.arc(x,y,5*s,0,7);ctx.fill();break;}
-    case 'axe':{ln(hx-c*5*s,hy-n*5*s,...tip(1),'#6b4a2e',3*s);const [x,y]=tip(.95);ctx.fillStyle=steel;ctx.beginPath();ctx.moveTo(x+c*3*s,y+n*3*s);ctx.lineTo(x+n*9*s+c*5*s,y-c*9*s+n*5*s);ctx.lineTo(x+n*9*s-c*6*s,y-c*9*s-n*6*s);ctx.lineTo(x-c*3*s,y-n*3*s);ctx.fill();break;}
+    case 'heavy':{ln(hx-c*gripGeometry(k).tail*s,hy-n*gripGeometry(k).tail*s,...tip(1),'#6b4a2e',3.5*s);const [x,y]=tip(1);ctx.fillStyle='#4b4b4b';ctx.beginPath();ctx.arc(x,y,5*s,0,7);ctx.fill();break;}
+    case 'axe':{ln(hx-c*gripGeometry(k).tail*s,hy-n*gripGeometry(k).tail*s,...tip(1),'#6b4a2e',3*s);const [x,y]=tip(.95);ctx.fillStyle=steel;ctx.beginPath();ctx.moveTo(x+c*3*s,y+n*3*s);ctx.lineTo(x+n*9*s+c*5*s,y-c*9*s+n*5*s);ctx.lineTo(x+n*9*s-c*6*s,y-c*9*s-n*6*s);ctx.lineTo(x-c*3*s,y-n*3*s);ctx.fill();break;}
     case 'polesword':ln(hx-c*L*.35,hy-n*L*.35,...tip(.4),'#4a3a2a',2.4*s);ln(...tip(.4),...tip(.75),steel,3*s);break;
     case 'spear':{ln(hx-c*L*.55,hy-n*L*.55,...tip(.5),'#7a5634',2.4*s);const [x,y]=tip(.5);ctx.fillStyle=steel;ctx.beginPath();ctx.moveTo(x+c*10*s,y+n*10*s);ctx.lineTo(x-n*3*s,y+c*3*s);ctx.lineTo(x+n*3*s,y-c*3*s);ctx.fill();break;}
     case 'chain':{ctx.strokeStyle='#9a9a9a';ctx.lineWidth=1.8*s;ctx.beginPath();ctx.moveTo(hx,hy);for(let i=1;i<=8;i++){const t=i/8;ctx.lineTo(hx+c*L*t+Math.sin(i*1.7)*3*s,hy+n*L*t+Math.cos(i*1.7)*3*s);}ctx.stroke();break;}
