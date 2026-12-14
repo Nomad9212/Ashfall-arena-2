@@ -116,23 +116,24 @@ canvas{display:block;width:100%;height:auto;aspect-ratio:16/10}
     <div class="vs">VS</div>
     <button type="button" class="select-corner b" id="pickBlue" aria-pressed="false"><strong>Blue corner · 02</strong><canvas id="portraitB" width="320" height="200" aria-hidden="true"></canvas><span class="select-name" id="pickNameB"></span><small id="pickStatsB"></small></button>
   </div>
-  <div class="select-tools"><input type="search" id="rosterSearch" placeholder="Search names, weapons, roster…" aria-label="Search roster"><select id="rosterFilter" aria-label="Filter roster"><option value="all">All combatants</option><option value="fighter">Fighters</option><option value="beast">Creatures</option><option value="custom">Saved / imported</option></select></div>
+  <div class="select-tools"><input type="search" id="rosterSearch" placeholder="Search names, weapons, roster…" aria-label="Search roster"><select id="rosterFilter" aria-label="Filter roster"><option value="all">All combatants</option><option value="fighter">Fighters</option><option value="beast">Creatures</option><option value="custom">Saved / imported</option><option value="generated">Generated fighters</option></select></div>
+  <div class="select-tools"><button type="button" id="randomRecruit">Random fighter for selected corner</button><button type="button" id="moreRecruits">Recruit 12 more</button></div>
   <p id="rosterStatus" role="status" style="font-size:13px;color:var(--dim);margin:4px 0"></p>
   <div class="roster-grid" id="rosterGrid" role="group" aria-label="Available combatants"></div>
   <div class="select-footer"><button type="button" id="confirmRoster">ENTER THE ARENA</button><button type="button" id="manageRoster" aria-expanded="false" aria-controls="rosterEditor">Manage roster</button></div>
   <p style="font-size:13px;color:var(--dim);margin:8px 0">Confirm both corners to configure equipment, fighting styles, terrain and match rules before ringing the bell.</p>
 </section>
 <main class="wrap" id="arenaScreen" hidden>
-  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin:8px 0"><button type="button" id="returnSelect">Change combatants</button><small style="color:var(--dim)">Match setup</small></div>
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin:8px 0"><button type="button" id="returnSelect">Change combatants</button><button type="button" id="nextRecruit">New random opponent</button><small style="color:var(--dim)">Match setup</small></div>
   <nav class="setup-tabs" role="tablist" aria-label="Arena setup">
     <button type="button" role="tab" id="tabArena" aria-selected="true" aria-controls="panelArena">Arena setup</button>
     <button type="button" role="tab" id="tabStyles" aria-selected="false" aria-controls="panelStyles">Fighting styles</button>
   </nav>
   <section id="panelArena" role="tabpanel" aria-labelledby="tabArena">
   <div class="corners">
-    <div class="corner r"><label for="kindR">Red corner</label><select id="kindR" aria-label="Red corner roster type"><option value="fighter">Fighters</option><option value="beast">Beasts</option><option value="all" selected>All entries</option></select><label for="selR">Combatant</label><select id="selR"></select><label for="clsR" style="margin-top:6px">Class</label><select id="clsR"></select><button type="button" id="openStyleR" style="width:100%;margin-top:8px;font-size:14px">Fighting style</button><small id="styleSummaryR" style="display:block;color:var(--dim);font-size:12px"></small><label for="weaponR" style="margin-top:6px">Primary weapon</label><select id="weaponR"></select><label for="backupR" style="margin-top:6px">Backup weapon</label><select id="backupR"></select><label for="scaleR" style="margin-top:6px">Visual size (%)</label><input id="scaleR" type="number" min="50" max="200" step="5" value="100" inputmode="numeric" style="width:100%"><small id="scaleInfoR" style="display:block;color:var(--dim);font-size:12px;margin-top:4px"></small></div>
+    <div class="corner r"><label for="kindR">Red corner</label><select id="kindR" aria-label="Red corner roster type"><option value="fighter">Fighters</option><option value="generated">Generated fighters</option><option value="beast">Beasts</option><option value="all" selected>All entries</option></select><label for="selR">Combatant</label><select id="selR"></select><label for="clsR" style="margin-top:6px">Class</label><select id="clsR"></select><button type="button" id="openStyleR" style="width:100%;margin-top:8px;font-size:14px">Fighting style</button><small id="styleSummaryR" style="display:block;color:var(--dim);font-size:12px"></small><label for="weaponR" style="margin-top:6px">Primary weapon</label><select id="weaponR"></select><label for="backupR" style="margin-top:6px">Backup weapon</label><select id="backupR"></select><label for="scaleR" style="margin-top:6px">Visual size (%)</label><input id="scaleR" type="number" min="50" max="200" step="5" value="100" inputmode="numeric" style="width:100%"><small id="scaleInfoR" style="display:block;color:var(--dim);font-size:12px;margin-top:4px"></small></div>
     <div class="vs">VS</div>
-    <div class="corner b"><label for="kindB">Blue corner</label><select id="kindB" aria-label="Blue corner roster type"><option value="fighter">Fighters</option><option value="beast">Beasts</option><option value="all" selected>All entries</option></select><label for="selB">Combatant</label><select id="selB"></select><label for="clsB" style="margin-top:6px">Class</label><select id="clsB"></select><button type="button" id="openStyleB" style="width:100%;margin-top:8px;font-size:14px">Fighting style</button><small id="styleSummaryB" style="display:block;color:var(--dim);font-size:12px"></small><label for="weaponB" style="margin-top:6px">Primary weapon</label><select id="weaponB"></select><label for="backupB" style="margin-top:6px">Backup weapon</label><select id="backupB"></select><label for="scaleB" style="margin-top:6px">Visual size (%)</label><input id="scaleB" type="number" min="50" max="200" step="5" value="100" inputmode="numeric" style="width:100%"><small id="scaleInfoB" style="display:block;color:var(--dim);font-size:12px;margin-top:4px"></small><label for="cntB" style="margin-top:6px">How many</label><input id="cntB" type="number" min="1" max="30" value="1" inputmode="numeric" style="width:100%"></div>
+    <div class="corner b"><label for="kindB">Blue corner</label><select id="kindB" aria-label="Blue corner roster type"><option value="fighter">Fighters</option><option value="generated">Generated fighters</option><option value="beast">Beasts</option><option value="all" selected>All entries</option></select><label for="selB">Combatant</label><select id="selB"></select><label for="clsB" style="margin-top:6px">Class</label><select id="clsB"></select><button type="button" id="openStyleB" style="width:100%;margin-top:8px;font-size:14px">Fighting style</button><small id="styleSummaryB" style="display:block;color:var(--dim);font-size:12px"></small><label for="weaponB" style="margin-top:6px">Primary weapon</label><select id="weaponB"></select><label for="backupB" style="margin-top:6px">Backup weapon</label><select id="backupB"></select><label for="scaleB" style="margin-top:6px">Visual size (%)</label><input id="scaleB" type="number" min="50" max="200" step="5" value="100" inputmode="numeric" style="width:100%"><small id="scaleInfoB" style="display:block;color:var(--dim);font-size:12px;margin-top:4px"></small><label for="cntB" style="margin-top:6px">How many</label><input id="cntB" type="number" min="1" max="30" value="1" inputmode="numeric" style="width:100%"></div>
   </div>
 
   </section>
@@ -1240,10 +1241,44 @@ function disciplineChoice(v){
  if(!v||!Object.prototype.hasOwnProperty.call(DISCIPLINES,v.id))return null;
  const n=Number(v.skill);return {id:v.id,skill:Number.isFinite(n)?Math.max(0,Math.min(100,n)):0};
 }
+/* AA-C30: local, non-canon procedural arena roster. Stable IDs preserve career records. */
+const RECRUIT_FIRST=['Alden','Ansel','Arlen','Bram','Brenna','Calder','Carys','Cora','Corvin','Dain','Dara','Della','Dorian','Edda','Edric','Elara','Eris','Farren','Freya','Galen','Greta','Hale','Harlan','Iona','Isla','Jarek','Jessa','Kael','Kellan','Lena','Livia','Mara','Merrin','Nessa','Nolan','Oren','Orla','Perrin','Rhea','Riven','Rowan','Sable','Soren','Talia','Tarin','Tessa','Vera','Wren'];
+const RECRUIT_LAST=['Alder','Ashdown','Baird','Barrow','Bell','Blackridge','Bracken','Cairn','Caldwell','Crowe','Dale','Dunlow','Fen','Flint','Graves','Greaves','Hale','Hart','Holt','Keene','Kerr','Lane','Lark','Marsh','Morrow','Moss','North','Pike','Reed','Rook','Sable','Shale','Shaw','Slate','Stone','Thorne','Vale','Voss','Ward','Wells','West','Wick'];
+const RECRUIT_ARCHETYPES=[
+ {label:'Brawler',weapons:['fists','knuckles'],cls:'Martial Artist',styles:['boxing','mma'],stats:[5,4,6,3,4,3,4,5,0,3],text:'Aggressive pressure fighter with stubborn persistence.'},
+ {label:'Kick fighter',weapons:['fists','knuckles'],cls:'Martial Artist',styles:['kickboxing','muaythai','karate','taekwondo'],stats:[4,6,4,3,5,3,5,4,0,3],text:'Quick footwork, angles and measured aggression.'},
+ {label:'Grappler',weapons:['fists'],cls:'Martial Artist',styles:['wrestling','judo','bjj','sambo'],stats:[5,4,6,4,4,3,4,5,0,3],text:'Patient close-range fighter who favors grappling.'},
+ {label:'Knife fighter',weapons:['knife','daggers','short'],cls:'Rogue',styles:[],stats:[3,6,4,4,5,3,5,4,0,3],text:'Fast movement, feints and misdirection.'},
+ {label:'Swordsman',weapons:['sword','shortsword','thrust','blades'],cls:'Swordsman',styles:['hema','kenjutsu'],stats:[4,5,5,4,5,3,5,4,0,3],text:'Patient and disciplined; reads and counters.'},
+ {label:'Heavy fighter',weapons:['axe','heavy','greatsword'],cls:'Warrior',styles:[],stats:[6,3,6,3,4,3,4,5,0,3],text:'Pure force and forward pressure, slower footwork.'},
+ {label:'Polearm fighter',weapons:['spear','polesword'],cls:'Fighter',styles:[],stats:[5,4,5,4,5,3,5,4,0,3],text:'Controls range with measured, economical movement.'},
+ {label:'Chain fighter',weapons:['chain'],cls:'Fighter',styles:[],stats:[4,5,5,4,5,3,4,4,0,3],text:'Unpredictable angles and feints, quick footwork.'}
+];
+function generateRecruits(seed,count){
+ let state=seed>>>0;
+ const random=()=>{state=(state+0x6D2B79F5)>>>0;let t=state;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return ((t^(t>>>14))>>>0)/4294967296;};
+ const choose=a=>a[Math.floor(random()*a.length)],names=new Set(),out=[];
+ for(let i=0;i<count;i++){
+  const p=RECRUIT_ARCHETYPES[i%RECRUIT_ARCHETYPES.length],weapon=choose(p.weapons),tier=Math.floor(random()*10)<5?0:random()<.75?1:2;
+  let name;do{name=choose(RECRUIT_FIRST)+' '+choose(RECRUIT_LAST);}while(names.has(name));names.add(name);
+  const stats=p.stats.map((v,j)=>j===8?0:Math.max(2,Math.min(9,v+tier+Math.floor(random()*3)-1)));
+  const discipline=choose(p.styles.filter(id=>disciplineCompatible(id,weapon)))||null;
+  const armour=p.label==='Heavy fighter'?choose([1,2,2,3]):p.label==='Brawler'||p.label==='Grappler'||p.label==='Kick fighter'?choose([0,0,1]):choose([0,1,1,2]);
+  out.push({id:'recruit-'+(seed>>>0).toString(36)+'-'+i,name,full:name,src:'Generated arena fighters',generated:true,weapon,armour,cls:p.cls,stats,style:p.text,archetype:p.label,tier:['Novice','Regular','Veteran'][tier],height:62+Math.floor(random()*17),discipline:discipline?{id:discipline,skill:35+tier*20+Math.floor(random()*16)}:null});
+ }
+ return out;
+}
+function recruitOpponent(pool,excluded,seen,random=Math.random){
+ const valid=pool.filter(f=>f.id!==excluded);if(!valid.length)return null;
+ let candidates=valid.filter(f=>!seen.has(f.id));
+ if(!candidates.length){seen.clear();candidates=valid;}
+ const selected=candidates[Math.floor(random()*candidates.length)];seen.add(selected.id);return selected;
+}
+
 function resolveDisciplines(def,opt,side){
  if(def.beast)return [];
- const o=opt.disciplines&&opt.disciplines[side];if(!o)return [];
- const a=disciplineChoice(o.primary),b=disciplineChoice(o.secondary);
+ const o=opt.disciplines&&opt.disciplines[side];
+ const a=disciplineChoice(o?.primary)||(o?.original!==false?disciplineChoice(def.discipline):null),b=disciplineChoice(o?.secondary);
  return [a,b&&a&&a.id===b.id?null:b].filter(Boolean);
 }
 function disciplineCompatible(id,wk){
@@ -1624,14 +1659,20 @@ try{imported=JSON.parse(localStorage.getItem(IKEY)||'[]')||[];}catch(e){imported
 ROSTER.forEach(f=>f.src='Crucible files');
 const CANONF=CR.CANON.map(c=>fromCreator(c,'Master Creator canon')).filter(Boolean);
 custom.forEach(f=>f.src=f.src||'Made here');
-const all=()=>ROSTER.concat(CANONF,BEASTS,imported,custom);
+const RECRUIT_KEY='ashfall-arena-recruits-v1';
+let recruitSeed=(Math.random()*4294967296)>>>0,recruitCount=48;
+try{const saved=JSON.parse(localStorage.getItem(RECRUIT_KEY)||'null');if(saved&&Number.isInteger(saved.seed)&&saved.seed>=0&&saved.seed<=4294967295&&Number.isInteger(saved.count)&&saved.count>=48&&saved.count<=120){recruitSeed=saved.seed;recruitCount=saved.count;}}catch(e){}
+function saveRecruits(){try{localStorage.setItem(RECRUIT_KEY,JSON.stringify({seed:recruitSeed,count:recruitCount}));}catch(e){}}
+let recruits=generateRecruits(recruitSeed,recruitCount);saveRecruits();
+const recruitSeen={R:new Set(),B:new Set()};
+const all=()=>ROSTER.concat(CANONF,BEASTS,imported,custom,recruits);
 const byId=id=>all().find(f=>f.id===id);
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 function fillCorner(side,preferred){
   const sel=$('sel'+side),kind=$('kind'+side).value,prior=preferred||sel.value||(side==='R'?'brick':'slate');
-  const roster=all().filter(f=>kind!=='fighter'&&kind!=='beast'||(kind==='beast'?!!f.beast:!f.beast));
+  const roster=all().filter(f=>kind==='all'||kind==='generated'&&f.generated||kind==='beast'&&f.beast||kind==='fighter'&&!f.beast);
   const srcs=[...new Set(roster.map(f=>f.src))];
   sel.innerHTML=srcs.map(g=>`<optgroup label="${esc(g)}">`+roster.filter(f=>f.src===g).map(f=>`<option value="${esc(f.id)}">${esc(f.full||f.name)}${f.custom?' ★':''}</option>`).join('')+'</optgroup>').join('');
   const fallback=side==='R'?'brick':'slate';
@@ -1640,7 +1681,7 @@ function fillCorner(side,preferred){
   if(sel.value===''&&roster.length)sel.selectedIndex=0;
 }
 function fillSelects(){fillCorner('R');fillCorner('B');}
-function selectCorner(side,id){const f=byId(id);if(!f)return false;const k=$('kind'+side);if(k.value!=='all'&&k.value!==(f.beast?'beast':'fighter'))k.value=f.beast?'beast':'fighter';fillCorner(side,id);return true;}
+function selectCorner(side,id){const f=byId(id);if(!f)return false;const k=$('kind'+side);if(k.value!=='all'&&!(k.value==='generated'&&f.generated)&&k.value!==(f.beast?'beast':'fighter'))k.value=f.beast?'beast':'fighter';fillCorner(side,id);return true;}
 fillSelects();
 const GROUPS=['Martial','Caster','Support','Technical','Leader'],TORD=['Base','Evolved','Fusion','Unique'];
 const clsOpts='<option value="">No class</option>'+GROUPS.map(g=>`<optgroup label="${g}">`+CLASSES.filter(c=>c.c===g).sort((a,b)=>TORD.indexOf(a.t)-TORD.indexOf(b.t)||a.n.localeCompare(b.n)).map(c=>`<option value="${esc(c.n)}">${esc(c.n)} · ${c.t}</option>`).join('')+'</optgroup>').join('');
@@ -1665,20 +1706,20 @@ function syncDiscipline(side){
  if(reset||!a.options.length){
    a.innerHTML='<option value="auto">Original style</option>'+Object.entries(DISCIPLINES).map(([id,d])=>'<option value="'+id+'">'+esc(d.name)+'</option>').join('');
    b.innerHTML='<option value="none">None</option>'+Object.entries(DISCIPLINES).map(([id,d])=>'<option value="'+id+'">'+esc(d.name)+'</option>').join('');
-   a.dataset.fighter=String(f&&f.id);a.value=prev;b.value=prev2;if(reset){s.value='70';s2.value='40';}
+   a.dataset.fighter=String(f&&f.id);a.value=prev;b.value=prev2;if(reset){s.value=String(f?.discipline?.skill||70);s2.value='40';}
  }
  if(a.value===b.value)b.value='none';
  a.disabled=b.disabled=!f||!!f.beast;s.disabled=a.disabled||a.value==='auto';s2.disabled=b.disabled||b.value==='none';
  const lo=f?loadout(f,$('mtype').value,readWeapons()[side==='R'?0:1]):null;
  const styles=[a.value,b.value].filter(id=>DISCIPLINES[id]);const mismatches=styles.filter(id=>lo&&!disciplineCompatible(id,lo.ws[0]));
  $('styleName'+side).textContent=f?f.name:'No combatant selected';
- $('styleSummary'+side).textContent=a.disabled?'Creature behavior':styles.length?styles.map(id=>DISCIPLINES[id].name).join(' / '):'Original style';
+ $('styleSummary'+side).textContent=a.disabled?'Creature behavior':styles.length?styles.map(id=>DISCIPLINES[id].name).join(' / ') :f?.discipline?DISCIPLINES[f.discipline.id].name+' · '+f.discipline.skill+' (original)':'Original style';
  $('disciplineInfo'+side).textContent=a.disabled?'Creature behavior remains unchanged.':mismatches.length?'Style activates when compatible equipment is held.':'Match-only style; original dossier preserved.';
 }
 function readDisciplines(){return ['R','B'].map(side=>{
  const a=$('discipline'+side),b=$('secondary'+side);
  if(a.disabled)return null;
- return {primary:disciplineChoice({id:a.value,skill:$('skill'+side).value}),secondary:disciplineChoice({id:b.value,skill:$('skill2'+side).value})};
+ return {original:a.value==='auto',primary:disciplineChoice({id:a.value,skill:$('skill'+side).value}),secondary:disciplineChoice({id:b.value,skill:$('skill2'+side).value})};
 });}
 function syncCorner(side){setCls('cls'+side,byId($('sel'+side).value));syncWeapons(side);syncScale(side);syncDiscipline(side);}
 const defCls=()=>{syncCorner('R');syncCorner('B');};
@@ -1708,6 +1749,7 @@ const VISUAL_DIMENSIONS={
  'b-silkreaver':{height:60,length:132,source:'estimated'}
 };
 function visualDimensions(d){
+ if(d.generated&&Number.isFinite(d.height))return {height:d.height,source:'generated fighter'};
  if(VISUAL_DIMENSIONS[d.id])return VISUAL_DIMENSIONS[d.id];
  const name=String(d.name||'')+' '+String(d.full||'');
  if(/\bkestrel\b|\bnomad\b|\bharrow\b/i.test(name))return {height:71,source:'known character height'};
@@ -3699,14 +3741,15 @@ function refreshCharacterSelect(portraits=true){
  }
  $('pickRed').setAttribute('aria-pressed',String(activePick==='R'));$('pickBlue').setAttribute('aria-pressed',String(activePick==='B'));
  const filter=$('rosterFilter').value,query=$('rosterSearch').value.trim().toLowerCase();
- const entries=all().filter(f=>(filter==='all'||filter==='beast'&&f.beast||filter==='fighter'&&!f.beast||filter==='custom'&&f.custom)&&(!query||[f.name,f.full,f.src,W[f.weapon]?.n,Array.isArray(f.cls)?f.cls.join(' '):f.cls].join(' ').toLowerCase().includes(query)));
+ const entries=all().filter(f=>(filter==='all'||filter==='beast'&&f.beast||filter==='fighter'&&!f.beast||filter==='custom'&&f.custom||filter==='generated'&&f.generated)&&(!query||[f.name,f.full,f.src,W[f.weapon]?.n,Array.isArray(f.cls)?f.cls.join(' '):f.cls].join(' ').toLowerCase().includes(query)));
  $('rosterStatus').textContent=(activePick==='R'?'Red':'Blue')+' corner selecting · '+entries.length+' of '+all().length+' combatants';
  $('rosterGrid').innerHTML=entries.length?entries.map(f=>{
   const red=a?.id===f.id,blue=b?.id===f.id,chosen=activePick==='R'?red:blue;
-  const kind=f.beast?'Creature':f.custom?'Saved / imported':'Fighter';
+  const kind=f.beast?'Creature':f.generated?f.tier+' · '+f.archetype:f.custom?'Saved / imported':'Fighter';
   return '<button type="button" class="roster-tile" data-roster-id="'+esc(f.id)+'" data-red="'+red+'" data-blue="'+blue+'" aria-pressed="'+chosen+'"><small>'+esc(kind)+'</small><strong>'+esc(f.name)+'</strong><small>'+esc(W[f.weapon]?.n||'Original gear')+' · '+esc(f2(hpOf(f.stats)))+' HP</small><span class="roster-badges">'+(red?'RED ':'')+(blue?'BLUE':'')+'</span></button>';
  }).join(''):'<p style="color:var(--dim);grid-column:1/-1">No combatants match this filter.</p>';
  $('confirmRoster').disabled=!a||!b;
+ $('moreRecruits').disabled=recruitCount>=120;$('moreRecruits').textContent=recruitCount>=120?'Roster full (120)':'Recruit 12 more ('+recruitCount+'/120)';
 }
 function pickCorner(side){activePick=side;refreshCharacterSelect(false);}
 function selectRosterEntry(id){
@@ -3730,6 +3773,23 @@ function enterSelectedArena(){
  if(typeof $('returnSelect').focus==='function')$('returnSelect').focus();
  if(typeof window.scrollTo==='function')window.scrollTo(0,0);
 }
+function chooseRecruit(side){
+ const opposite=side==='R'?'B':'R',current=$('sel'+side).value,other=$('sel'+opposite).value;
+ if(recruits.some(f=>f.id===current))recruitSeen[side].add(current);
+ const candidate=recruitOpponent(recruits,other,recruitSeen[side]);if(!candidate)return;
+ // On a new cycle do not immediately repeat the current opponent.
+ const next=candidate.id===current&&recruits.length>2?recruitOpponent(recruits,other,recruitSeen[side])||candidate:candidate;
+ selectCorner(side,next.id);syncCorner(side);changed();
+}
+$('randomRecruit').addEventListener('click',()=>chooseRecruit(activePick));
+$('nextRecruit').addEventListener('click',()=>{
+ const a=byId($('selR').value),b=byId($('selB').value);
+ const side=a?.generated&&!b?.generated?'R':b?.custom&&!a?.custom?'R':'B';chooseRecruit(side);
+});
+$('moreRecruits').addEventListener('click',()=>{
+ if(recruitCount>=120)return;recruitCount=Math.min(120,recruitCount+12);
+ recruits=generateRecruits(recruitSeed,recruitCount);saveRecruits();fillSelects();refreshCharacterSelect(false);
+});
 $('pickRed').addEventListener('click',()=>pickCorner('R'));
 $('pickBlue').addEventListener('click',()=>pickCorner('B'));
 $('rosterSearch').addEventListener('input',()=>refreshCharacterSelect(false));
