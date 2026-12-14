@@ -29,7 +29,7 @@ header p{margin:4px 0 0;color:var(--dim);font-size:15px}
 </style>
 <header class="wrap">
   <h1>The Crucible · fight simulator</h1>
-  <small style="color:var(--gold)">CURRENT BUILD · Tournament 01</small>
+  <small style="color:var(--gold)">CURRENT BUILD · Physical Damage 01</small>
   <p>Ashmere · Year 755. Put two fighters in, ring the bell, and let their stats fight it out.</p>
 </header>
 
@@ -91,19 +91,11 @@ canvas{display:block;width:100%;height:auto;aspect-ratio:16/10}
     <select id="ground" aria-label="Ground"><option value="arena">Ground: arena, open sand</option><option value="ruin">Ground: arena, the Ruin</option><option value="field">Ground: field, forest</option></select>
     <label class="tog"><input type="checkbox" id="learnOn" checked> Fighters learn</label>
     <label class="tog"><input type="checkbox" id="articulate" checked> Enhanced animation</label>
+    <label class="tog"><input type="checkbox" id="physical" checked> Physical damage &amp; disarm</label>
     <select id="mtype" aria-label="Match type"><option value="filed">Match: gear as filed</option><option value="nomagic">Match: as equipped, no guns or magic</option><option value="condemned">Match: Condemned Slot</option><option value="bare">Match: bare hands</option></select>
   </div>
   <p id="rule" style="color:var(--dim);font-size:14px;margin:-4px 0 12px"></p>
-  <details id="cupPanel" class="card" style="margin-bottom:16px">
-    <summary style="cursor:pointer;font-weight:700;color:var(--gold)">Tournament · 4 or 8 fighters</summary>
-    <p class="note">Single elimination. Choose distinct roster entries, then watch each live bout. Fighters start each bout with fresh health, stamina and mana. Draws are replayed. Existing arena rules apply; training is disabled for tournament bouts.</p>
-    <label for="cupSize">Entrants</label> <select id="cupSize"><option value="4">4 · two semifinals</option><option value="8">8 · four quarterfinals</option></select>
-    <div id="cupSeeds" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px;margin:10px 0"></div>
-    <div class="controls"><button id="cupCreate">Create tournament</button><button id="cupNext" disabled>Fight next bout</button><button id="cupEnd" disabled>Close tournament</button></div>
-    <p id="cupStatus" role="status" style="color:var(--gold);font-weight:600"></p>
-    <div id="cupBracket" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px"></div>
-    <p class="note">Tournament results are session-only and do not establish Ashfall canon.</p>
-  </details>
+  <details class="card" open style="margin-bottom:12px"><summary style="cursor:pointer;color:var(--gold);font-weight:700">Physical condition</summary><p style="font-size:13px;color:var(--dim);margin:6px 0">Optional fictional injury states and dropped melee equipment. Reset each bout. Critical hits retain their existing damage multiplier.</p><div id="injuryReport" style="font-size:14px;white-space:pre-line" role="status">Ring the bell to inspect fighters.</div></details>
 </main>
 
 <style>
@@ -588,15 +580,76 @@ function mk(def,side,opt){
 }
 const reachOf=(me,k)=>W[k].r*Math.sqrt(me.sz)+12;
 
+/* AA-C05: optional fantasy-game condition model. Random avatar zones, not targeted attacks. */
+const DAMAGE_ZONES=['head','torso','armF','armB','legF','legB'];
+const DAMAGE_NAMES={head:'Head',torso:'Torso',armF:'Lead arm',armB:'Rear arm',legF:'Lead leg',legB:'Rear leg'};
+const DAMAGE_LEVELS=['Healthy','Injured','Severe','Disabled'];
+function initCondition(f){
+  if(f.d.beast)return;
+  f.condition={head:0,torso:0,armF:0,armB:0,legF:0,legB:0};
+  f.originalGear={ws:f.ws.slice(),cfg:f.cfg?f.cfg.slice():null,A:f.A};
+  f.missingGear=[];f.disarms=0;f.critTaken=0;
+}
+function injuryLevel(f,k){return f.condition?f.condition[k]||0:0;}
+function conditionModifiers(f){
+  if(!f.condition)return {move:1,energy:1,tempo:1};
+  const c=f.condition;
+  return {move:Math.max(.45,1-.085*(c.legF+c.legB)),energy:Math.max(.55,1-.10*c.torso),tempo:Math.max(.55,1-.05*(c.armF+c.armB+c.head))};
+}
+function refreshGear(f){
+  const o=f.originalGear;if(!o)return;
+  const available=xs=>xs.filter(k=>!f.missingGear.includes(k));
+  if(o.cfg){const choices=available(o.cfg);f.cfg=choices.length>1?choices:null;f.ws=[choices.includes(f.wk)?f.wk:choices[0]||'fists'];}
+  else{const choices=available(o.ws);f.ws=choices.length?choices:['fists'];f.cfg=null;}
+  const valid=f.cfg||f.ws;
+  if(!valid.includes(f.wk)||f.wk==='fists'&&!valid.includes('fists'))f.wk=valid[0];
+  f.cfgI=f.cfg?Math.max(0,f.cfg.indexOf(f.wk)):0;
+}
+function dropHeld(f,m){
+  const k=f.wk,w=W[k];
+  if(!f.condition||!w||!w.len||w.nat||k==='claws'||f.missingGear.includes(k))return false;
+  const item={owner:f,wk:k,x:f.x+f.f*12,y:f.y+5,fromX:f.x,fromY:f.y-56*f.sz*.6,at:m.time,ready:m.time+3,picked:false,angle:.18*f.f};
+  m.dropped.push(item);f.missingGear.push(k);f.disarms++;
+  refreshGear(f);f.act=null;f.sp=false;f.swapAtk=false;f.swapTo=null;f.state='idle';f.t=0;f.holdT=null;f.cd=Math.max(f.cd,.6);
+  m.log(f.nm+' drops '+w.n+' and switches to '+W[f.wk].n+'.',f.side,true);
+  m.fx('condition',f,0,null,{text:'DISARMED'});
+  return true;
+}
+function recoverHeld(f,m){
+  if(!f.condition||f.down||f.state!=='idle'||f.stun>0)return;
+  for(const item of m.dropped){
+    if(item.picked||item.owner!==f||m.time<item.ready||Math.hypot(f.x-item.x,f.y-item.y)>22)continue;
+    item.picked=true;f.missingGear=f.missingGear.filter(k=>k!==item.wk);refreshGear(f);
+    m.log(f.nm+' recovers '+W[item.wk].n+'.',f.side,true);
+    m.fx('condition',f,0,null,{text:'RECOVERED'});break;
+  }
+}
+function physicalImpact(me,op,m,r,act){
+  if(!m.physical||!op.condition||op.down||m.over)return;
+  if(r.crit){
+    op.critTaken++;
+    if(Math.random()<.55){
+      const possible=DAMAGE_ZONES.filter(k=>op.condition[k]<3);
+      if(possible.length){
+        const k=possible[Math.floor(Math.random()*possible.length)];op.condition[k]++;
+        m.log(op.nm+' · '+DAMAGE_NAMES[k]+': '+DAMAGE_LEVELS[op.condition[k]]+'.',op.side,true);
+        m.fx('condition',op,0,null,{text:DAMAGE_NAMES[k].toUpperCase()+' '+DAMAGE_LEVELS[op.condition[k]].toUpperCase()});
+      }
+    }
+  }
+  const special=act&&/disarm/i.test(act.n);
+  if((special||r.crit)&&Math.random()<(special?.40:.12))dropHeld(op,m);
+}
 function newMatch(dA,dB,opt,hooks){
   const map=opt.map||genMap(opt.ground||'arena');MAP=map;
   const n=Math.max(1,Math.min(30,opt.count|0||1));
   const fs=[mk(dA,0,opt)];
   for(let i=0;i<n;i++){const o=i===0?opt:Object.assign({},opt,{car:[opt.car&&opt.car[0],null]});const f=mk(dB,1,o);f.idx=i;if(n>1)f.nm=`${dB.name} ${i+1}`;fs.push(f);}
-  const m={time:0,over:false,winner:null,draw:false,map,f:fs,n,
+  const m={time:0,over:false,winner:null,draw:false,map,f:fs,n,physical:!!opt.physical,dropped:[],
     log:(hooks&&hooks.log)||(()=>{}),fx:(hooks&&hooks.fx)||(()=>{})};
   m.f[0].x=map.sp[0][0];m.f[0].y=map.sp[0][1];
   m.f.slice(1).forEach((f,i)=>{const ring=Math.floor((i+1)/7),k=i===0?0:i,a=k*2.4,r=i===0?0:22+ring*22+(i%3)*6;f.x=map.sp[1][0]+Math.cos(a)*r+(map.kind==='field'?20:0)*Math.sign(Math.cos(a));f.y=map.sp[1][1]+Math.sin(a)*r*.6;MAP=map;keepIn(f);});
+  if(m.physical)for(const f of m.f)initCondition(f);
   preFight(m);
   const a=m.f[0],b=m.f[1],diff=a.s[5]-b.s[5];
   if(Math.abs(diff)>=2){
@@ -652,13 +705,15 @@ function think(me,op,dt,m){
       if(!left){m.over=true;m.winner=m.f.find(f=>f.side!==me.side&&!f.down)||op;const mm=Math.floor(m.time/60),ss=String(Math.floor(m.time%60)).padStart(2,'0');m.log(`The last of the ${me.d.plural||me.d.name} scatter off the floor. ${m.winner.nm} takes it at ${mm}:${ss}.`,m.winner.side,true);}}
     return;
   }
-  const E=me.s[2],I=me.s[3],A=me.A;
+  if(m.physical)recoverHeld(me,m);
+  const mod=conditionModifiers(me);
+  const E=me.s[2],I=me.s[3],A=me.A*mod.move;
   me.hitT=Math.max(0,me.hitT-dt);me.window=Math.max(0,me.window-dt);
   me.buffT=Math.max(0,me.buffT-dt);me.wardT=Math.max(0,me.wardT-dt);
   for(const a of me.kit.act)a.cd-=dt;
   if(me.hreg)me.hp=Math.min(me.max,me.hp+me.max*me.hreg*dt);
   if(me.mreg&&me.manaMax)me.mana=Math.min(me.manaMax,me.mana+me.mreg*dt);
-  me.st=Math.min(me.stMax,me.st+(6+E*1.2)*dt*(me.state==='idle'?1:.4));
+  me.st=Math.min(me.stMax,me.st+(6+E*1.2)*dt*(me.state==='idle'?1:.4)*mod.energy);
   if(me.kx){me.x+=me.kx*dt*6;me.kx*=Math.pow(.02,dt);if(Math.abs(me.kx)<1)me.kx=0;keepIn(me);}
   if(me.stun>0){me.stun-=dt;me.mv=false;return;}
   const dx=op.x-me.x,dy=op.y-me.y,d=Math.hypot(dx,dy)||1;
@@ -754,7 +809,7 @@ function think(me,op,dt,m){
       pay(me,a);me.act=a;me.state='wind';me.t=a.type==='shot'?.22:.34;me.wdur=me.t;me.swing=a.type==='shot'?'shoot':'cast';me.mv=false;me.backT=0;m.fx('cast',me,0,null,a);return;
     }
   }
-  me.cd-=dt;
+  me.cd-=dt*mod.tempo;
   if(!me.cfg&&me.ws.length>1)me.wk=d<reachOf(me,me.ws[0])*.55?me.ws[1]:me.ws[0];
   const w=W[me.wk],cost=8+w.d*.5;
   const inR=d<=reachOf(me,me.wk)&&me.cd<=0&&me.st>=cost&&los(me,op);
@@ -936,6 +991,7 @@ function resolve(me,op,m,isCounter){
   if(op.wardT>0)line+=' The guard soaks part of it.';
   m.log(line,me.side,r.crit||sp||!!act);
   if(land(me,op,m,r.dmg))return;
+  physicalImpact(me,op,m,r,act);
   if(!ranged&&m.n>1&&(/heavy|axe|greatsword|polesword|spear|chain|rend|slam|pincer/.test(me.wk)||(act&&/cleave|whirl|cyclone|sweep|fend|overpower|ground|lacerate|spin/i.test(act.n)))){
     const rr=reachOf(me,me.wk)+8;
     for(const e of m.f){if(e===op||e.side===me.side||e.down)continue;const ex=e.x-me.x,ey=e.y-me.y,ed=Math.hypot(ex,ey);
@@ -950,7 +1006,7 @@ function resolve(me,op,m,isCounter){
   if(act&&act.type==='multi'){
     const n=/three|flurry|barrage|torrent|cyclone|whirlwind|overpower|strafe/i.test(act.n)?2:1;
     for(let i=0;i<n&&!m.over;i++){
-      if(Math.random()<hc){const r2=calc(me,op,null,.6,false,null);m.log(`And again — ${f2(r2.dmg)}.`,me.side);m.fx('hit',op,r2.dmg,me);if(land(me,op,m,r2.dmg))return;}
+      if(Math.random()<hc){const r2=calc(me,op,null,.6,false,null);m.log(`And again — ${f2(r2.dmg)}.`,me.side);m.fx('hit',op,r2.dmg,me);if(land(me,op,m,r2.dmg))return;physicalImpact(me,op,m,r2,null);}
       else m.log(`The follow-up finds nothing.`,me.side);
     }
   }
@@ -1181,6 +1237,7 @@ function callout(p,text,c){const n=parts.filter(q=>q.text&&q.who===p&&q.life>.5)
 function handPos(p){const H=56*p.sz*1.3;return [p.x+p.f*H*.36,p.y-H*.62];}
 function addFx(kind,p,dmg,src,extra){
   const hy=p.y-56*p.sz*.65;
+  if(kind==='condition'){callout(p,extra.text,'#ffc775');return;}
   if(kind==='hit'||kind==='blast'){
     const n=Math.min(26,4+Math.round(dmg/4));
     for(let i=0;i<n;i++){const a=(src?(src.f>0?0:Math.PI):0)+(Math.random()-.5)*1.6;const v=60+Math.random()*160;
@@ -1248,13 +1305,12 @@ function loop(now,token){
 }
 function showBanner(){
   $('banner').classList.add('on');
-  if(!cup&&$('learnOn').checked&&!match.learned){match.learned=true;const ups=learn(match);saveCar();
+  if($('learnOn').checked&&!match.learned){match.learned=true;const ups=learn(match);saveCar();
     for(const f of match.f){const c=f.car;if(!c)continue;addLog(`${f.d.name}: ${c.w}–${c.l}${c.d?'–'+c.d:''} in the sim · ${LVLS[lvlOf(c)][1]} · ${learnedText(c)}.`,f.side);}
     ups.forEach(u=>addLog(u.text,u.side,true));tape();}
   const mm=Math.floor(match.time/60),ss=String(Math.floor(match.time%60)).padStart(2,'0');
   if(match.draw){$('banT').textContent='Draw';$('banS').textContent=match.ot?'Still standing after overtime.':'Both still standing at the horn.';}
   else{const w=match.winner;if(match.n>1&&w.side===1){const left=match.f.filter(f=>f.side===1&&!f.down).length;$('banT').textContent=`The ${w.d.plural||w.d.name} win`;$('banS').textContent=`${mm}:${ss} · ${left} of ${match.n} still standing`;}else{const kills=match.f.filter(f=>f.side!==w.side&&f.down&&!f.fled).length,fled=match.f.filter(f=>f.fled).length;$('banT').textContent=`${w.d.name} wins`;$('banS').textContent=match.n>1?`${mm}:${ss} · ${kills} down${fled?`, ${fled} fled`:''} · ${f2(w.hp)} HP left`:`${mm}:${ss} · ${w.hits} hits landed · ${f2(w.hp)} HP left`;}}
-  cupFinishBout(match);
 }
 function updParts(dt){
   for(const p of parts){
@@ -1302,6 +1358,7 @@ function render(){
   ctx.globalAlpha=1;
   const map=match?match.map:CURMAP,obs=map?map.obs:[];
   if(!match){[...obs].sort((a,b)=>a.y-b.y).forEach(o=>drawOb(o,[]));idleText();return;}
+  for(const item of match.dropped||[]){if(item.picked)continue;const t=animClamp((match.time-item.at)/.45),x=item.fromX+(item.x-item.fromX)*t,y=item.fromY+(item.y-item.fromY)*t-Math.sin(Math.PI*t)*12;ctx.save();ctx.globalAlpha=.85;drawWeapon(item.wk,x,y,item.angle+(1-t)*5,.75);ctx.restore();}
   const items=[...match.f.map(p=>({y:p.y,p})),...obs.map(o=>({y:o.y,o}))].sort((a,b)=>a.y-b.y);
   {const lim=match.limit||240,left=Math.max(0,lim-match.time),mm=Math.floor(left/60),ss=String(Math.floor(left%60)).padStart(2,'0');
    const ot=match.ot,txt=(ot?'OT ':'')+mm+':'+ss;ctx.font='800 22px "Barlow Condensed",Impact,sans-serif';ctx.textAlign='center';
@@ -1395,6 +1452,7 @@ function poseOf(p,T){
   if(match.over&&match.winner===p)blend(OVER.victory,1);
   // crouch bends knees
   const c=P.crouch;P.tF-=c*2.2;P.sF+=c*2.2;P.tB-=c*1.6;P.sB+=c*2.6;
+  if(p.condition&&!p.down){const c=p.condition;P.lean+=.025*c.torso;P.head+=.07*c.head;P.uF+=.12*c.armF;P.fF+=(1.05-P.fF)*c.armF*.24;P.uB+=.12*c.armB;P.fB+=(1.05-P.fB)*c.armB*.24;P.tF-=.045*c.legF;P.tB-=.045*c.legB;}
   return P;
 }
 function ik(sx,sy,tx,ty,a,b){
@@ -1432,7 +1490,7 @@ function articulatedPose(p,T,H){
     v.time=T;v.x=p.x;v.y=p.y;
   }
   const P={...v.pose},breath=Math.sin(T*(p.gassed?6.4:3.3)+p.seed);
-  const gait=v.gait*(p.state==='idle'&&!p.down?1:0),turn=p.down?1:v.turn,face=p.down?p.f:v.face;
+  const gait=v.gait*(p.state==='idle'&&!p.down?1:0)*conditionModifiers(p).move,turn=p.down?1:v.turn,face=p.down?p.f:v.face;
   const lateral=animClamp(v.vx*face/(H*2),-1,1),weight=Math.cos(v.phase*2*PI)*gait;
   P.lean+=breath*.018*(1-gait)+lateral*.085*gait;P.head-=breath*.025+weight*.035;
   P.dx+=weight*.65;P.uF+=weight*.045;P.uB-=weight*.045;
@@ -1463,7 +1521,7 @@ function plantedFeet(p,H,a){
       if(d>max){foot.x=neutral[0]+rx*max/d;foot.y=neutral[1]+ry*max/d;}
       foot.swing=swing;
     }
-    const lift=swing?H*.10*Math.sin(PI*(q-.58)/.42):0;
+    const lift=swing?H*.10*Math.sin(PI*(q-.58)/.42)*(1-.20*injuryLevel(p,i===0?'legF':'legB')):0;
     result.push([(foot.x-p.x)/scale,animClamp(foot.y-p.y,-H*.19,H*.12)-lift]);
   }
   return result;
@@ -1620,6 +1678,7 @@ function articulatedFighter(p){
   if(twoHand)seg([shB,elB,haB],lw,col);
   seg([shF,elF,haF],lw,col);
   ctx.fillStyle=col;[haF,haB].forEach(h=>{ctx.beginPath();ctx.arc(h[0],h[1],lw*.75,0,7);ctx.fill();});
+  if(p.condition){const spots={head:hd,torso:waist,armF:elF,armB:elB,legF:kneeF,legB:kneeB};for(const k of DAMAGE_ZONES){const level=p.condition[k];if(level)jointMark(spots[k][0],spots[k][1],Math.max(2,lw*.65),['','#ecc06d','#d87c4b','#a64640'][level]);}}
   // A small joint highlight helps the limbs read at arena scale.
   if(!p.down){for(const q of [kneeF,elF,footF])jointMark(q[0],q[1],Math.max(.8,lw*.43),col);}
   ctx.restore();
@@ -1711,6 +1770,7 @@ function line(x1,y1,x2,y2,c,w){ctx.strokeStyle=c;ctx.lineWidth=w;ctx.beginPath()
 
 /* ---------- HUD ---------- */
 function setHud(){
+  const report=$('injuryReport');const text=!match?'Ring the bell to inspect fighters.':!match.physical?'Original rules: physical damage disabled.':match.f.map(f=>{if(!f.condition)return f.nm+' · creature (original rules)';const zones=DAMAGE_ZONES.filter(k=>f.condition[k]).map(k=>DAMAGE_NAMES[k]+' '+DAMAGE_LEVELS[f.condition[k]]);return f.nm+' · '+(f.down?'Down':zones.length?zones.join(', '):'Healthy')+' · '+W[f.wk].n+(f.missingGear.length?' · Dropped: '+f.missingGear.map(k=>W[k].n).join(', '):'')+' · '+f.critTaken+' critical hit(s)';}).join('\n');if(report.textContent!==text)report.textContent=text;
   const fA=match?match.f[0]:null,team=match?match.f.slice(1):null,fB=team?team.find(f=>!f.down)||team[0]:null;
   const a=fA?fA.d:byId($('selR').value),b=fB?fB.d:byId($('selB').value);
   if(!a||!b)return;
@@ -1747,11 +1807,12 @@ let careers={};try{careers=JSON.parse(localStorage.getItem(CKEY)||'{}')||{};}cat
 const saveCar=()=>{try{localStorage.setItem(CKEY,JSON.stringify(careers));}catch(e){}};
 const carOf=id=>careers[id]||(careers[id]=newCareer());
 let CURMAP=genMap('arena');
-const opts=()=>{const a=$('selR').value,b=$('selB').value;const fa=byId(a),fb=byId(b);return {inB:$('barrier').checked,type:$('mtype').value,cls:[$('clsR').value,$('clsB').value],ground:$('ground').value,count:Math.max(1,Math.min(30,+$('cntB').value||1)),ids:[a,b],car:[fa&&fa.beast?null:carOf(a),fb&&fb.beast?null:carOf(b)]};};
+const opts=()=>{const a=$('selR').value,b=$('selB').value;const fa=byId(a),fb=byId(b);return {physical:$('physical').checked,inB:$('barrier').checked,type:$('mtype').value,cls:[$('clsR').value,$('clsB').value],ground:$('ground').value,count:Math.max(1,Math.min(30,+$('cntB').value||1)),ids:[a,b],car:[fa&&fa.beast?null:carOf(a),fb&&fb.beast?null:carOf(b)]};};
 const freshMap=()=>{CURMAP=genMap($('ground').value);MAP=CURMAP;size();};
 const clsVal=(sel,f)=>$(sel).value==='@built'?f.cls:$(sel).value;
 $('go').addEventListener('click',start);
 $('articulate').addEventListener('change',render);
+$('physical').addEventListener('change',changed);
 $('pause').addEventListener('click',()=>{if(!running)return;paused=!paused;$('pause').textContent=paused?'Resume':'Pause';});
 $('speed').addEventListener('click',e=>{const bt=e.target.closest('button');if(!bt)return;speed=+bt.dataset.v;for(const x of $('speed').children)x.setAttribute('aria-pressed',x===bt);});
 const RULES={filed:'Everyone carries the weapons and armour on their file.',nomagic:'As equipped, no guns or magic: weapons and armour as filed, but firearms stay in the locker and no spell, mana skill or magic special can be used. Bows and thrown weapons are allowed.',condemned:'Condemned Slot: everyone fights in prison issue with an arena-approved knife — no armour, no runes. Raw magic still works.',bare:'Bare hands: no weapons on either side. Armour stays as filed.'};
@@ -1836,75 +1897,6 @@ $('eDel').addEventListener('click',()=>{
   try{localStorage.setItem(KEY,JSON.stringify(custom));}catch(e){}
   fillSelects();defCls();changed();$('eMsg').textContent=`${f.name} deleted.`;
 });
-
-/* ---------- Tournament 01: session-local event management, existing combat engine ---------- */
-function makeCup(ids){
-  if(!Array.isArray(ids)||![4,8].includes(ids.length)||ids.some(x=>typeof x!=='string'||!x)||new Set(ids).size!==ids.length)throw Error('Choose four or eight distinct fighters.');
-  return {rounds:[Array.from({length:ids.length/2},(_,i)=>({a:ids[i*2],b:ids[i*2+1],winner:null,attempts:[]}))],round:0,index:0,champion:null,active:false};
-}
-function cupPair(c){return c&& !c.champion?c.rounds[c.round][c.index]:null;}
-function cupResult(c,outcome,seconds){
-  const p=cupPair(c);if(!p||!c.active||p.winner)throw Error('No active tournament bout.');
-  if(!['draw','red','blue'].includes(outcome)||!Number.isFinite(seconds)||seconds<0)throw Error('Invalid bout result.');
-  p.attempts.push({outcome,seconds});c.active=false;
-  if(outcome==='draw')return;
-  p.winner=outcome==='red'?p.a:p.b;
-  const round=c.rounds[c.round];c.index++;
-  if(c.index<round.length)return;
-  if(round.length===1){c.champion=p.winner;return;}
-  const winners=round.map(x=>x.winner);c.rounds.push(Array.from({length:winners.length/2},(_,i)=>({a:winners[i*2],b:winners[i*2+1],winner:null,attempts:[]})));c.round++;c.index=0;
-}
-let cup=null,cupMatch=null,cupSaved=null;
-const cupName=id=>{const f=byId(id);return f?f.full||f.name:id;};
-function cupSeeds(){
-  const host=$('cupSeeds'),old=[...host.querySelectorAll('select')].map(e=>e.value);host.replaceChildren();
-  const n=+$('cupSize').value,roster=all();
-  for(let i=0;i<n;i++){const label=document.createElement('label'),sel=document.createElement('select');label.textContent='Seed '+(i+1)+' ';sel.style.width='100%';sel.setAttribute('aria-label','Tournament seed '+(i+1));for(const f of roster){const o=document.createElement('option');o.value=f.id;o.textContent=f.full||f.name;sel.append(o);}sel.value=old[i]&&byId(old[i])?old[i]:(roster[i]||roster[0]).id;label.append(sel);host.append(label);}
-}
-const cupLocks=['selR','selB','clsR','clsB','cntB','barrier','ground','mtype','learnOn','go','trainBtn','oddsBtn','forgetBtn','eSave','eDel','impGo','impClear','cupSize','cupCreate'];
-function cupLock(on){for(const id of cupLocks)$(id).disabled=on;for(const e of $('cupSeeds').querySelectorAll('select'))e.disabled=on;if(!on)defCls();}
-function cupRender(){
-  const host=$('cupBracket');host.replaceChildren();$('cupNext').disabled=!cup||cup.active||!!cup.champion;$('cupEnd').disabled=!cup;
-  if(!cup)return;
-  for(const round of cup.rounds){const col=document.createElement('div'),h=document.createElement('strong');h.textContent=round.length===1?'Final':round.length===2?'Semifinals':'Quarterfinals';col.append(h);
-    round.forEach((p,i)=>{const item=document.createElement('div');item.style.cssText='border:1px solid var(--line);border-radius:8px;padding:9px;margin-top:6px;font-size:14px';const pair=document.createElement('div');pair.textContent=cupName(p.a)+' vs '+cupName(p.b);item.append(pair);const status=document.createElement('small');status.style.color='var(--dim)';status.textContent=p.winner?'Winner: '+cupName(p.winner):p.attempts.length?p.attempts.length+' draw(s) · rematch required':p===cupPair(cup)&&cup.active?'Live':'Waiting';item.append(status);col.append(item);});host.append(col);}
-  const p=cupPair(cup);$('cupStatus').textContent=cup.champion?'Champion: '+cupName(cup.champion):cup.active?'Live: '+cupName(p.a)+' vs '+cupName(p.b):p.attempts.length?'Draw. Replay '+cupName(p.a)+' vs '+cupName(p.b):'Next: '+cupName(p.a)+' vs '+cupName(p.b);
-  $('cupNext').textContent=p&&p.attempts.length?'Replay bout':'Fight next bout';
-}
-function cupFinishBout(m){
-  if(!cup||!cup.active||cupMatch!==m||!m.over)return;
-  const outcome=m.draw?'draw':m.winner.side===0?'red':'blue';
-  cupResult(cup,outcome,m.time);cupMatch=null;cupRender();
-}
-function cupCreate(){
-  if(cup)return;
-  try{
-    const ids=[...$('cupSeeds').querySelectorAll('select')].map(e=>e.value),next=makeCup(ids);
-    if(ids.some(id=>!byId(id)))throw Error('An entrant is missing. Choose the fighters again.');
-    cupSaved={red:$('selR').value,blue:$('selB').value,redClass:$('clsR').value,blueClass:$('clsB').value,count:$('cntB').value};
-    running=false;++arenaRunToken;match=null;cup=next;cupMatch=null;changed();cupLock(true);cupRender();
-  }catch(e){$('cupStatus').textContent=e.message;}
-}
-function cupNext(){
-  if(!cup||cup.active||cup.champion)return;
-  const p=cupPair(cup);if(!byId(p.a)||!byId(p.b)){$('cupStatus').textContent='Entrant missing; close tournament and choose again.';return;}
-  running=false;++arenaRunToken;
-  $('selR').value=p.a;$('selB').value=p.b;$('cntB').value='1';defCls();cupLock(true);
-  cup.active=true;start();cupMatch=match;cupRender();
-}
-function cupClose(){
-  if(!cup)return;if(!cup.champion&&!confirm('Close this tournament? Unfinished bracket results will be discarded.'))return;
-  running=false;++arenaRunToken;cup=null;cupMatch=null;
-  if(cupSaved){$('selR').value=byId(cupSaved.red)?cupSaved.red:'brick';$('selB').value=byId(cupSaved.blue)?cupSaved.blue:'slate';$('cntB').value=cupSaved.count;cupLock(false);$('clsR').value=cupSaved.redClass;$('clsB').value=cupSaved.blueClass;}
-  else cupLock(false);
-  cupSaved=null;changed();cupSeeds();cupRender();$('cupStatus').textContent='Tournament closed. Free match restored.';
-}
-$('cupSize').addEventListener('change',cupSeeds);
-$('cupPanel').addEventListener('toggle',()=>{if($('cupPanel').open&&!cup)cupSeeds();});
-$('cupCreate').addEventListener('click',cupCreate);
-$('cupNext').addEventListener('click',cupNext);
-$('cupEnd').addEventListener('click',cupClose);
-cupSeeds();cupRender();
 
 size();setHud();tape();render();$('rule').textContent=RULES.filed;
 }
