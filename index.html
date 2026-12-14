@@ -29,7 +29,7 @@ header p{margin:4px 0 0;color:var(--dim);font-size:15px}
 </style>
 <header class="wrap">
   <h1>The Crucible · fight simulator</h1>
-  <small style="color:var(--gold)">CURRENT BUILD · Arcade Showmanship 01</small>
+  <small style="color:var(--gold)">CURRENT BUILD · Weapon Flow 01</small>
   <p>Ashmere · Year 755. Put two fighters in, ring the bell, and let their stats fight it out.</p>
 </header>
 
@@ -84,6 +84,7 @@ canvas{display:block;width:100%;height:auto;aspect-ratio:16/10}
     <div class="controls">
       <label class="tog"><input type="checkbox" id="styleMotion" checked> Discipline motion</label>
       <label class="tog"><input type="checkbox" id="expandedStrikes" checked> Expanded strike animation</label>
+      <label class="tog"><input type="checkbox" id="weaponFlow" checked> Fluid weapon animation</label>
     </div>
     <button type="button" id="backArena" style="margin:4px 0 12px">Back to arena setup</button>
   </section>
@@ -2045,8 +2046,50 @@ const OVER={
   gassed:{lean:.38,crouch:.07,uF:1.5,fF:1.45,uB:1.5,fB:1.45,head:.3},
   victory:{uF:-1.05,fF:-1.95,wF:.2,uB:1.4,fB:1.2,lean:-.08,head:-.3}
 };
+/* AA-C19 — stylized weapon animation layering. These are visual profiles only,
+   independent of combat decisions, timing, reach and damage. */
+const WEAPON_FLOW={
+ knife:{group:'compact',weight:.65,wrist:.50,sway:.045,follow:.27,rate:27},
+ short:{group:'compact',weight:.61,wrist:.48,sway:.042,follow:.25,rate:28},
+ shortsword:{group:'blade',weight:.82,wrist:.66,sway:.038,follow:.36,rate:24},
+ sword:{group:'blade',weight:1,wrist:.83,sway:.032,follow:.42,rate:23},
+ thrust:{group:'linear',weight:.83,wrist:.32,sway:.025,follow:.31,rate:23},
+ blades:{group:'paired',weight:.86,wrist:.70,sway:.045,follow:.34,rate:25},
+ bladeside:{group:'compact',weight:.78,wrist:.56,sway:.035,follow:.30,rate:25},
+ greatsword:{group:'heavy',weight:1.15,wrist:.57,sway:.022,follow:.54,rate:21},
+ heavy:{group:'heavy',weight:1.22,wrist:.43,sway:.018,follow:.58,rate:21},
+ axe:{group:'heavy',weight:1.25,wrist:.65,sway:.023,follow:.55,rate:22},
+ spear:{group:'linear',weight:.70,wrist:.29,sway:.024,follow:.33,rate:24},
+ polesword:{group:'pole',weight:1.12,wrist:.62,sway:.027,follow:.49,rate:22},
+ chain:{group:'flexible',weight:1.04,wrist:.92,sway:.060,follow:.52,rate:24},
+ claws:{group:'compact',weight:.70,wrist:.40,sway:.035,follow:.29,rate:25}
+};
+function weaponFlowProfile(p){
+ if(!$('weaponFlow').checked||p.d.beast||p.down||p.grapple||p.retrieving)return null;
+ return WEAPON_FLOW[p.wk]||null;
+}
+function weaponGuardMotion(g,p,T,v){
+ const q=T*3.1+(p.seed||0),a=Math.sin(q)*v.sway;
+ g.wF+=a;g.uF+=a*.55;g.fF-=a*.35;
+ if(v.group==='paired'){g.uB-=a;g.fB+=a*.8;}
+ if(p.mv){const t=Math.sin(p.walk||0)*v.sway;g.wF+=t*.8;g.uF+=t*.45;}
+}
+function weaponFlowPose(p,g,P,v){
+ // Adjust the existing clip silhouette, never add a simulated action.
+ const q=p.state==='wind'?animClamp(1-p.t/Math.max(.01,p.wdur)):animClamp(1-p.t/.16);
+ const wave=Math.sin(Math.PI*q),rec=p.state==='rec',a=wave*(rec?.65:1),out={...P};
+ const linear=p.swing==='thrust',sign=p.swing==='backslash'?-1:1;
+ out.lean=g.lean+(P.lean-g.lean)*v.weight;
+ out.dx=g.dx+(P.dx-g.dx)*Math.min(1.15,v.weight);
+ out.wF+=a*v.wrist*(linear?.16:sign*.30)*(rec?-1:1);
+ if(v.group==='paired'){out.uB+=(P.uF-g.uF)*.27;out.fB+=(P.fF-g.fF)*.22;}
+ if(rec){const carry=a*v.follow;out.wF+=(P.wF-g.wF)*carry*.35;out.lean+=(P.lean-g.lean)*carry*.20;}
+ return out;
+}
 function poseOf(p,T){
   let g=guardPose(p);
+  const weaponFlow=weaponFlowProfile(p);
+  if(weaponFlow)weaponGuardMotion(g,p,T,weaponFlow);
   const signature=motionSignature(p);
   if(p.mv&&p.state==='idle'){
     const w=p.walk,sw=.42*(signature?signature.stride:1);
@@ -2065,6 +2108,7 @@ function poseOf(p,T){
       if(p.state==='wind'){const pr=1-p.t/Math.max(.01,p.wdur);P=pr<.7?lerpP(g,Wp,ease(pr/.7)):lerpP(Wp,Sp,ease((pr-.7)/.3));}
       else P=lerpP(Sp,g,ease(1-p.t/.16));}
   }
+  if(weaponFlow&&(p.state==='wind'||p.state==='rec')&&['slash','backslash','overhead','thrust'].includes(p.swing))P=weaponFlowPose(p,g,P,weaponFlow);
   const blend=(o,w)=>{if(w>0)P=lerpP(P,withP(P,o),Math.min(1,w));};
   if(p.gassed)blend(OVER.gassed,.7);
   if(p.stun>.25)blend(OVER.stagger,Math.min(1,p.stun*2));
@@ -2086,6 +2130,43 @@ function ik(sx,sy,tx,ty,a,b){
   return [e,[sx+Math.cos(base)*dd,sy+Math.sin(base)*dd]];
 }
 const pt=(x,y,ang,l)=>[x+Math.cos(ang)*l,y+Math.sin(ang)*l];
+// Keep the secondary visual hand on the actual drawn handle. If the desired
+// anchor is out of reach, move the shared visual grip into the overlap of
+// the two arm reach envelopes. No simulation positions are touched.
+function visualWeaponGrip(shF,shB,front,ang,back,L){
+ const radius=L.ua+L.fa-.05,ux=Math.cos(ang),uy=Math.sin(ang);
+ const c1=shF,c2=[shB[0]+ux*back,shB[1]+uy*back],d=Math.hypot(c2[0]-c1[0],c2[1]-c1[1]);
+ let grip=[front[0],front[1]];
+ const clampTo=(q,c)=>{const dx=q[0]-c[0],dy=q[1]-c[1],r=Math.hypot(dx,dy);return r>radius?[c[0]+dx*radius/r,c[1]+dy*radius/r]:q;};
+ if(d<=2*radius){
+  grip=clampTo(grip,c1);grip=clampTo(grip,c2);
+  if(Math.hypot(grip[0]-c1[0],grip[1]-c1[1])>radius+.001){
+   const mid=[(c1[0]+c2[0])*.5,(c1[1]+c2[1])*.5],r=Math.sqrt(Math.max(0,radius*radius-d*d*.25)),nx=d>1e-6?-(c2[1]-c1[1])/d:0,ny=d>1e-6?(c2[0]-c1[0])/d:1;
+   const side=(front[0]-mid[0])*nx+(front[1]-mid[1])*ny>=0?1:-1;
+   grip=[mid[0]+nx*r*side,mid[1]+ny*r*side];
+  }
+ }
+ const rear=[grip[0]-ux*back,grip[1]-uy*back];
+ const a=ik(...shF,...grip,L.ua,L.fa),b=ik(...shB,...rear,L.ua,L.fa);
+ return {elF:a[0],haF:a[1],elB:b[0],haB:b[1]};
+}
+function heldWeapon(p,h,a,s,T,charging){
+ const v=weaponFlowProfile(p);
+ if(!v){drawWeapon(p.wk,h[0],h[1],a,s,charging);return;}
+ const moving=p.state==='wind'||p.state==='rec',q=p.state==='wind'?animClamp(1-p.t/Math.max(.01,p.wdur)):p.state==='rec'?1-animClamp(1-p.t/.16):0;
+ if(v.group==='flexible'){
+  const len=W[p.wk].len*s,bend=(moving?Math.sin(Math.PI*q)*.66:.24)*Math.sin(T*11+(p.seed||0)),n=10;
+  ctx.save();ctx.translate(h[0],h[1]);ctx.rotate(a);
+  const chainPoint=i=>{const t=i/n;return [len*t,Math.sin(t*Math.PI)*len*bend*.27];};
+  for(let i=0;i<=n;i++){const pos=chainPoint(i),prev=chainPoint(Math.max(0,i-1)),next=chainPoint(Math.min(n,i+1)),rot=Math.atan2(next[1]-prev[1],next[0]-prev[0]);modelOval(pos,s*2.0,s*(i%2?.78:1.15),i%2?'#858b91':'#bfc5c8','#34343b',s*.35,rot);}
+  ctx.restore();return;
+ }
+ if(moving&&q>.38&&cuesOn()&&W[p.wk].len>12&&['slash','backslash','overhead'].includes(p.swing)){
+  const glow=Math.sin(Math.PI*q)*.24,tip=W[p.wk].len*s*(p.wk==='spear'?.72:p.wk==='polesword'?.75:.92);
+  ctx.save();ctx.globalAlpha*=glow;ctx.strokeStyle='#e0d9c6';ctx.lineWidth=Math.max(.6,s*1.2);ctx.beginPath();const d=p.swing==='backslash'?-.32:.32;ctx.arc(h[0],h[1],tip,a-d,a+d);ctx.stroke();ctx.restore();
+ }
+ drawWeapon(p.wk,h[0],h[1],a,s,charging);
+}
 function seg(pts,w,c){ctx.strokeStyle=c;ctx.lineWidth=w;ctx.beginPath();ctx.moveTo(pts[0][0],pts[0][1]);for(let i=1;i<pts.length;i++)ctx.lineTo(pts[i][0],pts[i][1]);ctx.stroke();}
 /* Articulation 02: render-only locomotion, world-space foot anchors and turn transitions. */
 const visualPoseCache=new WeakMap();
@@ -2098,7 +2179,7 @@ function articulatedPose(p,T,H){
   const dt=animClamp(T-v.time,0,.22),dx=p.x-v.x,dy=p.y-v.y,d=Math.hypot(dx,dy);
   const active=walking&&d<H*.9;
   if(dt>0){
-    const blend=1-Math.exp(-dt*20),gaitBlend=1-Math.exp(-dt*12);
+    const wp=weaponFlowProfile(p),blend=1-Math.exp(-dt*(wp?wp.rate:20)),gaitBlend=1-Math.exp(-dt*12);
     v.pose=lerpP(v.pose,target,blend);
     v.vx+=(animClamp(dx/dt,-H*5,H*5)-v.vx)*gaitBlend;
     v.vy+=(animClamp(dy/dt,-H*5,H*5)-v.vy)*gaitBlend;
@@ -2204,8 +2285,12 @@ function originalFighter(p){
   let elB=pt(shB[0],shB[1],P.uB,L.ua),haB=pt(elB[0],elB[1],P.fB,L.fa);
   const twoHand=!shooting&&!p.down&&(fm==='spear'||fm==='two')&&T-p.hurtAt>.3&&!(p.poseK&&T-p.poseAt<.6)&&!(match.over&&match.winner===p);
   if(twoHand){
-    const back=fm==='spear'?W[wk].len*s*.42:7*s;
-    const r=ik(shB[0],shB[1],haF[0]-Math.cos(wAng)*back,haF[1]-Math.sin(wAng)*back,L.ua,L.fa);elB=r[0];haB=r[1];
+    if(weaponFlowProfile(p)){const back=fm==='spear'?W[wk].len*s*.42:wk==='polesword'?W[wk].len*s*.27:wk==='greatsword'?6*s:4*s;
+      const r=visualWeaponGrip(shF,shB,haF,wAng,back,L);elF=r.elF;haF=r.haF;elB=r.elB;haB=r.haB;
+    }else{
+      const back=fm==='spear'?W[wk].len*s*.42:7*s;
+      const r=ik(shB[0],shB[1],haF[0]-Math.cos(wAng)*back,haF[1]-Math.sin(wAng)*back,L.ua,L.fa);elB=r[0];haB=r[1];
+    }
   }
   const dark='rgba(0,0,0,.35)';
   // back leg + back arm (behind)
@@ -2225,7 +2310,7 @@ function originalFighter(p){
   if(!p.down){
     if(p.swing==='cast'&&p.state==='wind'){const g=1-p.t/Math.max(.01,p.wdur),c=p.castCol||'#c48bff';ctx.globalAlpha=.35;ctx.fillStyle=c;ctx.beginPath();ctx.arc(haF[0],haF[1],(5+g*9)*s,0,7);ctx.fill();ctx.globalAlpha=1;ctx.beginPath();ctx.arc(haF[0],haF[1],(2+g*3)*s,0,7);ctx.fill();}
     if(shooting)drawGun(haF[0],haF[1],P.fF,s);
-    else drawWeapon(wk,haF[0],haF[1],wAng,s,p.sp&&p.state==='wind');
+    else heldWeapon(p,haF,wAng,s,T,p.sp&&p.state==='wind');
   }
   if(twoHand)seg([shB,elB,haB],lw,col);
   seg([shF,elF,haF],lw,col);
@@ -2455,8 +2540,12 @@ function articulatedFighter(p){
   let elB=pt(shB[0],shB[1],P.uB,L.ua),haB=pt(elB[0],elB[1],P.fB,L.fa);
   const twoHand=!shooting&&!p.down&&(fm==='spear'||fm==='two')&&T-p.hurtAt>.3&&!(p.poseK&&T-p.poseAt<.6)&&!(match.over&&match.winner===p);
   if(twoHand){
-    const back=fm==='spear'?W[wk].len*s*.42:7*s;
-    const r=ik(shB[0],shB[1],haF[0]-Math.cos(wAng)*back,haF[1]-Math.sin(wAng)*back,L.ua,L.fa);elB=r[0];haB=r[1];
+    if(weaponFlowProfile(p)){const back=fm==='spear'?W[wk].len*s*.42:wk==='polesword'?W[wk].len*s*.27:wk==='greatsword'?6*s:4*s;
+      const r=visualWeaponGrip(shF,shB,haF,wAng,back,L);elF=r.elF;haF=r.haF;elB=r.elB;haB=r.haB;
+    }else{
+      const back=fm==='spear'?W[wk].len*s*.42:7*s;
+      const r=ik(shB[0],shB[1],haF[0]-Math.cos(wAng)*back,haF[1]-Math.sin(wAng)*back,L.ua,L.fa);elB=r[0];haB=r[1];
+    }
   }
   if(linked){const other=p.grapple.a===p?p.grapple.b:p.grapple.a,midx=(p.x+other.x)*.5,midy=(p.y+other.y)*.5-H*.63;
     const tx=(midx-p.x-cue.recoil*H*.035)/face,ty=midy-p.y+lift;
@@ -2482,7 +2571,7 @@ function articulatedFighter(p){
   if(!p.down){
     if(p.swing==='cast'&&p.state==='wind'){const g=1-p.t/Math.max(.01,p.wdur),c=p.castCol||'#c48bff';ctx.globalAlpha=.35;ctx.fillStyle=c;ctx.beginPath();ctx.arc(haF[0],haF[1],(5+g*9)*s,0,7);ctx.fill();ctx.globalAlpha=1;ctx.beginPath();ctx.arc(haF[0],haF[1],(2+g*3)*s,0,7);ctx.fill();}
     if(shooting)drawGun(haF[0],haF[1],P.fF,s);
-    else drawWeapon(wk,haF[0],haF[1],wAng,s,p.sp&&p.state==='wind');
+    else heldWeapon(p,haF,wAng,s,T,p.sp&&p.state==='wind');
   }
   if(shaped){if(twoHand){modelShoulder(m,shB,true);modelLimb(m,shB,elB,haB,'arm',true);}modelHand(m,haB,elB,true);modelShoulder(m,shF,false);modelLimb(m,shF,elF,haF,'arm',false);modelHand(m,haF,elF,false,wk==='fists'&&p.state==='idle');}
   else{if(twoHand)seg([shB,elB,haB],lw,col);seg([shF,elF,haF],lw,col);ctx.fillStyle=col;[haF,haB].forEach(h=>{ctx.beginPath();ctx.arc(h[0],h[1],lw*.75,0,7);ctx.fill();});}
@@ -2622,7 +2711,8 @@ function detailedWeapon(k,hx,hy,a,s,charging){
  const steel='#b8c0c5',light='#eff1e8',dark='#555d64',edge='#25292b',wood='#705239';
  if(blade){
   const wide=k==='greatsword'?2.7:k==='thrust'?1.9:k==='knife'||k==='short'?1.05:1.65;
-  modelPoly([[-4,-1.3],[1,-1.3],[1,1.3],[-4,1.3]],wood,edge,.55);modelOval([-4,0],1.2,1.35,dark,edge,.55);
+  const gripTail=k==='greatsword'&&$('weaponFlow').checked?-8:-4;
+  modelPoly([[gripTail,-1.3],[1,-1.3],[1,1.3],[gripTail,1.3]],wood,edge,.55);modelOval([gripTail,0],1.2,1.35,dark,edge,.55);
   modelPoly([[.3,-wide],[L*.81,-wide*.83],[L,0],[L*.81,wide*.83],[.3,wide]],sculpted()?modelLight([0,-wide],[0,wide],steel,light):steel,edge,.6);
   modelPoly([[1,-wide*.7],[L*.80,-wide*.58],[L,0],[2,0]],light,null);
   if(sculpted()&&L>12)seg([[3,0],[L*.77,0]],.55,'#707d86');
@@ -2734,6 +2824,7 @@ $('worldModels').addEventListener('change',render);
 $('sculpted').addEventListener('change',render);
 $('styleMotion').addEventListener('change',render);
 $('expandedStrikes').addEventListener('change',render);
+$('weaponFlow').addEventListener('change',render);
 function showSetupTab(styles){
  $('panelArena').hidden=styles;$('panelStyles').hidden=!styles;
  $('tabArena').setAttribute('aria-selected',String(!styles));$('tabStyles').setAttribute('aria-selected',String(styles));
