@@ -4220,7 +4220,7 @@ defCls();size();changed();loadArenaAssets();loadPaintedArt();
 /* ASHFALL ASSAULT — derivative mode. Original Arena engine, model and art functions remain intact. */
 (()=>{
  const panel=document.createElement('main');panel.id='assaultMode';
- panel.innerHTML='<header><div><small>ASHFALL // COMMANDER · 1.0</small><h1>ASSAULT</h1><p>Three-lane arcade strategy</p></div><a href="index.html">Arena</a></header><div class="a-controls a-play"><button id="aStart">New battle</button><button id="aPause">Pause</button><label>Speed <select id="aSpeed"><option value=".5">½×</option><option value="1" selected>1×</option><option value="2">2×</option></select></label><label>View <select id="aCamera"><option value="1">Wide</option><option value="1.35">Close</option></select></label><label><input id="aLabels" type="checkbox"> Labels</label><select id="aVenue" aria-label="Terrain"><option value="rolling">Ashlands</option><option value="ruin">Ruins</option><option value="field">Forest</option><option value="foundry">Foundry</option></select></div><div class="a-status"><b id="aLeft">Wardens</b><span id="aClock">READY</span><b id="aRight">Opposition</b></div><div id="aStage"></div><p id="aPositions" role="status"></p><section class="a-command"><div class="a-status"><b>DEPLOY SQUAD</b><b id="aFunds">100 RP</b></div><div id="aCards"></div><p id="aNotice" role="status">Choose a squad, then tap a lane.</p><div class="a-controls" id="aLanes"><button data-lane="0">Upper lane</button><button data-lane="1">Middle lane</button><button data-lane="2">Lower lane</button></div><div class="a-controls"><b id="aSelected">No squad selected</b><button id="aAdvance" disabled>Next cover</button><button id="aHold" disabled>Hold</button></div><div id="aSquads"></div></section><details><summary>Personnel</summary><div id="aRoster"></div></details><details><summary>Event history</summary><div id="aLog"></div></details><details><summary>Game rules</summary><p>Choose a squad card, then a lane. Squads enter at their own starting cover. One squad per cover position; no stacking. Select a Warden squad to move it to its next game-board slot. Resource points replenish over time. Opposition follows a timed arcade schedule. The round ends at the score limit or timer.</p></details>';
+ panel.innerHTML='<header><div><small>ASHFALL // COMMANDER · 1.1</small><h1>ASSAULT</h1><p>Three-lane arcade strategy</p></div><a href="index.html">Arena</a></header><div class="a-controls a-play"><button id="aStart">New battle</button><button id="aPause">Pause</button><button id="aSound" aria-pressed="false">Sound off</button><label>Speed <select id="aSpeed"><option value=".5">½×</option><option value="1" selected>1×</option><option value="2">2×</option></select></label><label>View <select id="aCamera"><option value="1">Wide</option><option value="1.35">Close</option></select></label><label><input id="aLabels" type="checkbox"> Labels</label><select id="aVenue" aria-label="Terrain"><option value="rolling">Ashlands</option><option value="ruin">Ruins</option><option value="field">Forest</option><option value="foundry">Foundry</option></select></div><div class="a-status"><b id="aLeft">Wardens</b><span id="aClock">READY</span><b id="aRight">Opposition</b></div><div id="aStage"></div><p id="aPositions" role="status"></p><section class="a-command"><div class="a-status"><b>DEPLOY SQUAD</b><b id="aFunds">100 RP</b></div><div id="aCards"></div><details><summary>BW-R01 · Black Warden Riflemen</summary><p>Three-person gameplay element · M-63 Revenant · charcoal armor · sealed helmets · 30 RP.</p><div class="a-controls"><button id="aPreviewSound">Preview Revenant</button><label>Volume <input id="aVolume" type="range" min="0" max="100" value="35"></label></div></details><p id="aNotice" role="status">Choose a squad, then tap a lane.</p><div class="a-controls" id="aLanes"><button data-lane="0">Upper lane</button><button data-lane="1">Middle lane</button><button data-lane="2">Lower lane</button></div><div class="a-controls"><b id="aSelected">No squad selected</b><button id="aAdvance" disabled>Next cover</button><button id="aHold" disabled>Hold</button></div><div id="aSquads"></div></section><details><summary>Personnel</summary><div id="aRoster"></div></details><details><summary>Event history</summary><div id="aLog"></div></details><details><summary>Game rules</summary><p>Choose a squad card, then a lane. Squads enter at their own starting cover. One squad per cover position; no stacking. Select a Warden squad to move it to its next game-board slot. Resource points replenish over time. Opposition follows a timed arcade schedule. The round ends at the score limit or timer.</p></details>';
  const style=document.createElement('style');style.textContent='body.assault-mode > :not(#assaultMode):not(script):not(style){display:none!important}body.assault-mode{background:#111518;color:#e5ded0;margin:0}#assaultMode{max-width:1200px;margin:auto;padding:12px;font:15px system-ui,sans-serif}#assaultMode header{display:flex;justify-content:space-between;align-items:center;gap:10px;background:none;padding:6px 0}#assaultMode h1{font-size:34px;margin:0;letter-spacing:.12em;color:#e9e4da}#assaultMode p{margin:4px 0 10px;color:#b6b8b6}#assaultMode small{color:#a9b9c0;letter-spacing:.12em}#assaultMode a{color:#c6d6df}#assaultMode .a-controls,#assaultMode .a-status{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:8px;background:#20272b;border:1px solid #394348;border-radius:6px;margin:8px 0}#assaultMode .a-status{justify-content:space-between}#assaultMode button,#assaultMode select{background:#303b42;color:#fff;border:1px solid #52616a;padding:8px;border-radius:4px;font:inherit}#assaultMode label{display:flex;align-items:center;gap:5px}#assaultMode #aStage{background:#171c1e;border:1px solid #52616a;overflow:hidden;border-radius:6px}#assaultMode canvas{display:block;width:100%;height:auto;aspect-ratio:8/5}#assaultMode #aLeft{color:#c4dce9}#assaultMode #aRight{color:#f19c82}#assaultMode #aRoster{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:5px;margin-top:8px}#assaultMode .a-unit{background:#22292e;border:1px solid #3d494e;padding:6px;font-size:12px;border-radius:4px}#assaultMode .a-unit.down{opacity:.5}#assaultMode #aLog{max-height:210px;overflow:auto;font-size:12px}#assaultMode details{margin:8px 0}#assaultMode .a-setup summary{color:#c4cdd1;font-size:13px;cursor:pointer}#assaultMode .a-play{padding:6px;gap:6px}#assaultMode .a-play label{font-size:13px}#assaultMode header p{font-size:12px}#assaultMode #aNotice{font-size:12px}#assaultMode #aStage{touch-action:pan-y}#assaultMode .a-unit{cursor:pointer}#assaultMode .a-unit.selected{border-color:#b9d9eb} @media(max-width:600px){#assaultMode{padding:7px}#assaultMode h1{font-size:27px}#assaultMode header{padding:0}#assaultMode button,#assaultMode select{padding:6px;font-size:13px}#assaultMode .a-controls{gap:6px;padding:6px;margin:5px 0}#assaultMode .a-status{font-size:13px;padding:7px;margin:5px 0}#assaultMode header p{display:none}}';
  style.textContent+='#assaultMode #aCards{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}#assaultMode #aCards button{display:flex;flex-direction:column;gap:3px;align-items:center;padding:8px 3px;font-size:12px;min-height:64px}#assaultMode button[aria-pressed=true]{outline:2px solid #85ccff;background:#344a55}#assaultMode button:disabled{opacity:.45}#assaultMode #aSquads{display:flex;flex-wrap:wrap;gap:5px}#assaultMode #aSquads button{font-size:12px}#assaultMode #aLanes button{flex:1}#assaultMode .a-command{margin-top:6px}#assaultMode #aPositions{font-size:12px}';
  document.head.append(style);document.body.append(panel);document.body.classList.add('assault-mode');$('aStage').append(cv);cv.setAttribute('aria-label','Assault squad battle view');
@@ -4230,6 +4230,56 @@ defCls();size();changed();loadArenaAssets();loadPaintedArt();
  if($('scaleR'))$('scaleR').value='100';if($('scaleB'))$('scaleB').value='100';
  let active=false,halt=false,stamp=0,events=[],lastHud=-1,selected=null;
  let spriteCache=new WeakMap(),pickedClass=null,pickedSquad=null;
+ let soundOn=false,soundContext=null,soundMaster=null,soundSamples=null,lastSound=-1;
+
+ // Original synthesized fictional game effects; no external recording dependency.
+ function makeGameShot(sampleRate,heavy,seed){
+  const seconds=heavy?.48:.32,length=Math.floor(sampleRate*seconds),data=new Float32Array(length);
+  let random=seed>>>0,low=0,prev=0;
+  for(let i=0;i<length;i++){
+   const t=i/sampleRate;random=(Math.imul(random,1664525)+1013904223)>>>0;
+   const noise=random/2147483648-1;low+=.12*(noise-low);const high=noise-prev;prev=noise;
+   const crack=high*.43*Math.exp(-t*105);
+   const body=(low*.95+Math.sin(2*Math.PI*(heavy?91:156)*t)*.19)*Math.exp(-t*(heavy?15:24));
+   const click=high*.055*Math.exp(-Math.abs(t-.072)*185);
+   const tail=noise*.035*Math.exp(-t*(heavy?9:16));
+   data[i]=Math.tanh(crack+body+click+tail)*Math.min(1,t/.0008)*Math.min(1,(seconds-t)/.015);
+  }
+  return data;
+ }
+ async function enableSound(){
+  try{
+   const Audio=window.AudioContext||window.webkitAudioContext;
+   if(!Audio)throw Error('Audio unavailable on this browser');
+   if(!soundContext){
+    soundContext=new Audio();soundMaster=soundContext.createGain();
+    const limiter=soundContext.createDynamicsCompressor();limiter.threshold.value=-18;limiter.ratio.value=8;
+    soundMaster.connect(limiter);limiter.connect(soundContext.destination);
+    soundSamples={warden:[],opposition:[]};
+    for(const side of ['warden','opposition'])for(let v=0;v<4;v++){
+     const data=makeGameShot(soundContext.sampleRate,side==='warden',1009+v*901+(side==='warden'?0:77));
+     const b=soundContext.createBuffer(1,data.length,soundContext.sampleRate);b.getChannelData(0).set(data);soundSamples[side].push(b);
+    }
+   }
+   await soundContext.resume();soundOn=true;lastSound=-1;
+   soundMaster.gain.value=Number($('aVolume').value)/100*.35;
+   $('aSound').textContent='Sound on';$('aSound').setAttribute('aria-pressed','true');return true;
+  }catch(e){$('aNotice').textContent='Audio unavailable: '+e.message;return false;}
+ }
+ function disableSound(){soundOn=false;if(soundMaster)soundMaster.gain.value=0;$('aSound').textContent='Sound off';$('aSound').setAttribute('aria-pressed','false');}
+ function playGameShot(p,preview=false){
+  if(!soundOn||!soundContext||soundContext.state!=='running'||(!preview&&halt))return;
+  const now=soundContext.currentTime;if(!preview&&now-lastSound<.045)return;lastSound=now;
+  const side=p.side===0&&p.d?.assaultClass==='rifle'?'warden':'opposition',bank=soundSamples[side];
+  const source=soundContext.createBufferSource();source.buffer=bank[Math.floor(Math.random()*bank.length)];
+  source.playbackRate.value=.96+Math.random()*.08;
+  if(soundContext.createStereoPanner){const pan=soundContext.createStereoPanner();pan.pan.value=preview?0:Math.max(-.65,Math.min(.65,(p.x-400)/400));source.connect(pan);pan.connect(soundMaster);}
+  else source.connect(soundMaster);
+  source.start();
+ }
+ $('aSound').addEventListener('click',()=>{if(soundOn)disableSound();else enableSound();});
+ $('aPreviewSound').addEventListener('click',async()=>{if(await enableSound())playGameShot({side:0,d:{assaultClass:'rifle'},x:400},true);});
+ $('aVolume').addEventListener('input',()=>{if(soundMaster&&soundOn)soundMaster.gain.value=Number($('aVolume').value)/100*.35;});
  const teamColor=['#85ccff','#ff8e79'];COL[0]=teamColor[0];COL[1]=teamColor[1];
 
  // Presentation-only battlefield and camera. Keep all original articulated models.
@@ -4395,7 +4445,7 @@ defCls();size();changed();loadArenaAssets();loadPaintedArt();
    if(!opponents.length)continue;
    const q=opponents[Math.min(opponents.length-1,Math.floor(random()*opponents.length))];
    p.arcadeAnim=.30;p.state='wind';p.swing='shoot';p.t=.22;p.wdur=.30;p.f=p.side===0?1:-1;
-   m.fx('bolt',q,0,p,{type:'shot',n:'Arcade shot'});
+   m.fx('bolt',q,0,p,{type:'shot',n:'Arcade shot'});playGameShot(p);
    if(random()<.55){
     const damage=(10+random()*12)*type.power*(q.arcadeState==='COVER'?.6:1);
     q.hp=Math.max(0,q.hp-damage);q.hurtAt=m.time;p.hits=(p.hits||0)+1;p.dmgDone=(p.dmgDone||0)+damage;
@@ -4425,11 +4475,21 @@ defCls();size();changed();loadArenaAssets();loadPaintedArt();
   }
  }
  const originalPalette=arcadeIdentity;
- arcadeIdentity=function(p){const look=originalPalette(p);if(!p.d.assaultSide)return look;return {...look,cloth:p.side===0?'#313b40':'#595247',metal:p.side===0?'#525e65':'#827266',trim:p.arcadeType?.color||'#93a6ad',form:p.arcadeType?.tag==='AS'?'sport':'heavy'};};
+ arcadeIdentity=function(p){const look=originalPalette(p);if(!p.d.assaultSide)return look;if(p.side===0&&p.d.assaultClass==='rifle')return {...look,cloth:'#292d30',metal:'#41494e',trim:'#79868b',form:'heavy',bulk:1.12};return {...look,cloth:p.side===0?'#313b40':'#595247',metal:p.side===0?'#525e65':'#827266',trim:p.arcadeType?.color||'#93a6ad',form:p.arcadeType?.tag==='AS'?'sport':'heavy'};};
  const originalGuard=guardPose;
  guardPose=function(p){const pose=originalGuard(p);return p.d.assaultSide?{...pose,lean:.07,uF:.23,fF:-.14,uB:.7,fB:-.45,wF:0,...(p.arcadeState==='COVER'?{tF:1.02,sF:1.93,tB:2.12,sB:1.78}:{} )}:pose;};
  const originalHeld=heldWeapon;
- heldWeapon=function(p,h,a,s,T,charging){if(!p.d.assaultSide)return originalHeld(p,h,a,s,T,charging);drawGun(h[0],h[1],a,s*1.35);};
+ heldWeapon=function(p,h,a,s,T,charging){if(!p.d.assaultSide)return originalHeld(p,h,a,s,T,charging);if(p.side===0&&p.d.assaultClass==='rifle'){
+  // Side-view fictional Revenant silhouette. Cosmetic only.
+  ctx.save();try{ctx.translate(h[0],h[1]);ctx.rotate(a);ctx.scale(s,s);
+  modelPoly([[-9,-1],[-3,-3],[2,-3],[2,2],[-3,2],[-9,4]],'#30383b','#171d20',.7);
+  modelPoly([[0,-4],[15,-4],[18,-2],[18,2],[0,2]],'#525b61','#202629',.7);
+  modelPoly([[17,-2],[27,-2],[27,0],[17,0]],'#666e70','#22272a',.65);
+  modelPoly([[5,1],[10,1],[9,8],[5,7]],'#333b3f','#191d20',.65);
+  modelPoly([[4,-6],[10,-6],[10,-4],[4,-4]],'#353d41','#1e2527',.65);
+  seg([[1,-3],[14,-3]],.6,'#858f94');
+  }finally{ctx.restore();}
+ }else drawGun(h[0],h[1],a,s*1.35);};
  function note(msg,side){events.push({msg,side});if(events.length>80)events.shift();}
 
  function drawStatus(){
@@ -4438,7 +4498,7 @@ defCls();size();changed();loadArenaAssets();loadPaintedArt();
   $('aLeft').textContent='Wardens '+Math.floor(match.score[0])+' pts · '+own.length+' squads';
   $('aRight').textContent='Opposition '+Math.floor(match.score[1])+' pts · '+enemy.length+' squads';
   $('aFunds').textContent=Math.floor(match.funds[0])+' RP';
-  $('aPositions').textContent='1.0 · '+fs.filter(p=>!p.down&&p.arcadeState==='COVER').length+' in cover · '+fs.filter(p=>!p.down&&p.mv).length+' moving · '+fs.filter(p=>p.down).length+' down';
+  $('aPositions').textContent='1.1 · '+fs.filter(p=>!p.down&&p.arcadeState==='COVER').length+' in cover · '+fs.filter(p=>!p.down&&p.mv).length+' moving · '+fs.filter(p=>p.down).length+' down';
   $('aClock').textContent=match.over?(match.draw?'DRAW':match.winner?.side===0?'WARDENS WIN':'OPPOSITION WINS'):Math.floor(match.time/60)+':'+String(Math.floor(match.time%60)).padStart(2,'0');
   for(const b of $('aCards').querySelectorAll('button')){b.disabled=match.over||match.funds[0]<assaultClasses[b.dataset.key].cost;b.setAttribute('aria-pressed',String(pickedClass===b.dataset.key));}
   for(const b of $('aLanes').querySelectorAll('button'))b.disabled=!pickedClass||!canDeploy(match,0,Number(b.dataset.lane),pickedClass);
@@ -4456,7 +4516,7 @@ defCls();size();changed();loadArenaAssets();loadPaintedArt();
   events=[];parts=[];stains=[];selected=null;pickedClass=null;pickedSquad=null;cueClock=0;cueCache=new WeakMap();cueDrops=new WeakMap();spriteCache=new WeakMap();
   const map=genMap(kind==='rolling'?'field':kind);map.assaultVenue=kind;map.kind='field';const opt={type:'filed',count:1,map,physical:true,retrieve:false,grappling:false,drama:false,interactions:false,reactiveDefense:false,connected:false,inB:false};
   CURMAP=map;
-  function definition(side,key,id,i){const d=roster[cursor++%roster.length],type=assaultClasses[key];return {...d,id:'assault-'+side+'-'+id+'-'+i+'-'+d.id,assaultSide:true,assaultClass:key,armour:type.armor,cls:'Gunner',weapon:'fists',off:undefined,configs:undefined,ranged:[{n:side?'Carbine':'Revenant',gun:true}],stats:side?[5,5,5,4,5,4,5,5,0,4]:[7,7,8,5,7,5,8,8,0,5]};}
+  function definition(side,key,id,i){const d=roster[cursor++%roster.length],type=assaultClasses[key];return {...d,id:'assault-'+side+'-'+id+'-'+i+'-'+d.id,assaultSide:true,assaultClass:key,armour:side===0&&key==='rifle'?3:type.armor,cls:'Gunner',weapon:'fists',off:undefined,configs:undefined,ranged:[{n:side?'Carbine':'M-63 Revenant',gun:true}],stats:side?[5,5,5,4,5,4,5,5,0,4]:[7,7,8,5,7,5,8,8,0,5]};}
   makeUnit=(side,key,id,i)=>{const p=mk(definition(side,key,id,i),side,opt);initCondition(p);return p;};
   match=newMatch(definition(0,'rifle',0,0),definition(1,'rifle',0,1),opt,{log:note,fx:addFx});
   match.limit=roundLimit;match.post=0;previewMatch=null;initializeArcade(match);
@@ -4470,7 +4530,7 @@ defCls();size();changed();loadArenaAssets();loadPaintedArt();
   if(!g){$('aNotice').textContent='Starting cover is occupied, moving, or resources are insufficient.';return;}
   pickedSquad=g;selected=g.members[1];pickedClass=null;$('aNotice').textContent='Squad deployed. Select Next cover when another slot is available.';drawStatus();render();
  }
- $('aCards').innerHTML=Object.entries(assaultClasses).map(([key,t])=>'<button data-key="'+key+'" aria-pressed="false"><strong>'+t.tag+'</strong><span>'+t.name+'</span><span>'+t.cost+' RP</span></button>').join('');
+ $('aCards').innerHTML=Object.entries(assaultClasses).map(([key,t])=>'<button data-key="'+key+'" aria-pressed="false"><strong>'+t.tag+'</strong><span>'+(key==='rifle'?'BW Riflemen':t.name)+'</span><span>'+t.cost+' RP</span></button>').join('');
  $('aCards').addEventListener('click',e=>{const b=e.target.closest('[data-key]');if(!b||b.disabled)return;pickedClass=pickedClass===b.dataset.key?null:b.dataset.key;$('aNotice').textContent=pickedClass?'Choose a lane to deploy '+assaultClasses[pickedClass].name+'.':'Deployment cancelled.';drawStatus();});
  $('aLanes').addEventListener('click',e=>{const b=e.target.closest('[data-lane]');if(b&&!b.disabled)tryDeploy(Number(b.dataset.lane));});
  $('aSquads').addEventListener('click',e=>{const b=e.target.closest('[data-group]');if(!b||!match)return;pickedClass=null;pickedSquad=match.squads.find(g=>g.id===Number(b.dataset.group));selected=pickedSquad?.members.find(p=>!p.down)||null;drawStatus();render();});
