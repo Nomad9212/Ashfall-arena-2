@@ -37,6 +37,51 @@ button,select,input,textarea{background:linear-gradient(160deg,#383c3d,#1d2124);
 .ashfall-art-on .hud .side{background-image:linear-gradient(#10171955,#10171988),var(--ashfall-panel);background-size:100% 100%}
 #artImport{font-size:13px;max-width:100%;height:auto}
 </style>
+<style id="compact-arena-ui">
+header{padding:10px 0 6px}
+header h1{font-size:clamp(25px,5vw,38px)}
+header p{font-size:13px;margin:0}
+#characterSelect{padding-top:0}
+.select-heading{padding:4px 0 8px}
+.select-heading h2{font-size:clamp(23px,5vw,34px)}
+.select-corner canvas{aspect-ratio:16/9}
+.select-tools{margin:8px 0;gap:6px}
+.select-tools select{flex:1 1 132px}
+.roster-actions{align-items:flex-start}
+.roster-actions>button{flex:1}
+.roster-actions>.recruit-options{flex:1;margin:0;padding:0 8px}
+.roster-actions>.recruit-options summary{min-height:44px}
+.roster-grid{max-height:35vh}
+.roster-tile{min-height:76px;padding:7px;gap:2px}
+.roster-tile strong{font-size:17px}
+.select-footer{margin-top:8px}
+#confirmRoster{font-size:20px}
+.arena-top,.fight-controls,.camera-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:8px 0}
+.arena-top>button{flex:1;padding:0 8px;font-size:14px}
+.fight-controls #go{flex:1;padding:0 10px}
+.fight-controls #pause{padding:0 12px}
+.fight-controls #speed{flex:0 0 auto}
+.fight-controls #speed button{min-width:36px;padding:0 5px}
+.camera-row .seg{flex:1}
+.camera-row .seg button{flex:1;font-size:14px}
+#matchupStatus{font-size:12px!important;margin:4px 0!important}
+.menu-section{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:0 12px 8px;margin:8px 0}
+.menu-section:not([open]){padding-bottom:0}
+.menu-section>summary{cursor:pointer;font-weight:600;min-height:44px;padding:11px 0;color:var(--ink);font-size:15px}
+.menu-section>summary span{display:block;color:var(--dim);font-size:12px;font-weight:400;padding-left:16px}
+.menu-section .menu-section{background:#171b1e;margin:6px 0}
+.option-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:6px;margin:8px 0}
+.option-grid .tog{font-size:13px;border-radius:4px;padding:4px 8px;line-height:1.2}
+.option-grid small{display:block;font-size:12px;align-self:center}
+.option-grid input[type=file]{max-width:100%}
+.basic-rules select{width:100%}
+.report-stack{margin-bottom:24px}
+.report-stack #log{max-height:240px;font-size:14px}
+.table-scroll{overflow-x:auto}
+#arenaSettings .corners{align-items:start}
+#arenaSettings .setup-tabs button{font-size:14px}
+@media(max-width:480px){.wrap{padding:0 10px}.hud{gap:6px}.hud .side{padding:5px}.hud .nm{font-size:16px}.hud .nm span:last-child{font-size:12px}.fight-controls #go{font-size:16px}.fight-controls #speed button{min-width:32px}.option-grid{grid-template-columns:minmax(0,1fr)}.menu-section{padding-left:8px;padding-right:8px}.roster-grid{max-height:31vh}.arena-top>button{font-size:13px}}
+</style>
 </head>
 <body>
 
@@ -46,9 +91,8 @@ header h1{font-size:clamp(32px,6vw,48px)}
 header p{margin:4px 0 0;color:var(--dim);font-size:15px}
 </style>
 <header class="wrap">
-  <h1>The Crucible · fight simulator</h1>
-  <small style="color:var(--gold)">CURRENT BUILD · Ashfall Art 02 — Visibility Fix</small>
-  <p>Ashmere · Year 755. Put two fighters in, ring the bell, and let their stats fight it out.</p>
+  <h1>Ashfall Arena</h1>
+  <p>The Crucible · Ashmere · 755 A.S.</p>
 </header>
 
 <style>
@@ -110,22 +154,39 @@ canvas{display:block;width:100%;height:auto;aspect-ratio:16/10}
 @media(max-width:480px){.roster-grid{grid-template-columns:repeat(2,minmax(0,1fr));max-height:40vh}.select-duel{gap:5px}.select-duel .vs{font-size:20px}.select-corner{padding:6px}}
 </style>
 <section id="characterSelect" class="wrap" aria-labelledby="selectTitle">
-  <div class="select-heading"><h2 id="selectTitle" tabindex="-1">CHOOSE YOUR COMBATANTS</h2><p>Select a corner, then choose a fighter or creature from the roster.</p></div>
+  <div class="select-heading"><h2 id="selectTitle" tabindex="-1">Choose fighters</h2></div>
   <div class="select-duel">
     <button type="button" class="select-corner r" id="pickRed" aria-pressed="true"><strong>Red corner · 01</strong><canvas id="portraitR" width="320" height="200" aria-hidden="true"></canvas><span class="select-name" id="pickNameR"></span><small id="pickStatsR"></small></button>
     <div class="vs">VS</div>
     <button type="button" class="select-corner b" id="pickBlue" aria-pressed="false"><strong>Blue corner · 02</strong><canvas id="portraitB" width="320" height="200" aria-hidden="true"></canvas><span class="select-name" id="pickNameB"></span><small id="pickStatsB"></small></button>
   </div>
   <div class="select-tools"><input type="search" id="rosterSearch" placeholder="Search names, weapons, roster…" aria-label="Search roster"><select id="rosterFilter" aria-label="Filter roster"><option value="all">All combatants</option><option value="fighter">Fighters</option><option value="beast">Creatures</option><option value="custom">Saved / imported</option><option value="generated">Generated fighters</option></select></div>
-  <div class="select-tools"><button type="button" id="randomRecruit">Random fighter for selected corner</button><button type="button" id="moreRecruits">Recruit 12 more</button></div>
+  <div class="select-tools roster-actions"><button type="button" id="randomRecruit">Random fighter</button><details class="menu-section recruit-options"><summary>More roster options</summary><button type="button" id="moreRecruits">Recruit 12 more</button></details></div>
   <p id="rosterStatus" role="status" style="font-size:13px;color:var(--dim);margin:4px 0"></p>
   <div class="roster-grid" id="rosterGrid" role="group" aria-label="Available combatants"></div>
   <div class="select-footer"><button type="button" id="confirmRoster">ENTER THE ARENA</button><button type="button" id="manageRoster" aria-expanded="false" aria-controls="rosterEditor">Manage roster</button></div>
-  <p style="font-size:13px;color:var(--dim);margin:8px 0">Confirm both corners to configure equipment, fighting styles, terrain and match rules before ringing the bell.</p>
+  
 </section>
 <main class="wrap" id="arenaScreen" hidden>
-  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin:8px 0"><button type="button" id="returnSelect">Change combatants</button><button type="button" id="nextRecruit">New random opponent</button><small style="color:var(--dim)">Match setup</small></div>
-  <nav class="setup-tabs" role="tablist" aria-label="Arena setup">
+  <div class="arena-top"><button type="button" id="returnSelect">Change fighters</button><button type="button" id="nextRecruit">Random opponent</button></div>
+  <div class="hud">
+    <div class="side r"><div class="nm"><span id="nR"></span><span id="hR"></span></div><div class="bar hp"><i id="bR"></i></div><div class="bar thin st"><i id="sR"></i></div><div class="bar thin mn"><i id="mR"></i></div></div>
+    <div class="side b"><div class="nm"><span id="hB"></span><span id="nB"></span></div><div class="bar hp"><i id="bB"></i></div><div class="bar thin st"><i id="sB"></i></div><div class="bar thin mn"><i id="mB"></i></div></div>
+  </div>
+  <div class="stage">
+    <canvas id="cv" width="800" height="500" aria-label="Arena view of the fight"></canvas>
+    <div class="banner" id="banner"><div><h2 id="banT"></h2><p id="banS"></p></div></div>
+  </div>
+  <div class="fight-controls"><button id="go">Ring the bell</button>
+    <button id="pause">Pause</button>
+    <div class="seg" role="group" aria-label="Speed" id="speed">
+      <button data-v="0.5" aria-pressed="false">½×</button><button data-v="1" aria-pressed="true">1×</button><button data-v="2" aria-pressed="false">2×</button><button data-v="4" aria-pressed="false">4×</button>
+    </div></div>
+  <div class="camera-row"><div class="seg" role="group" aria-label="Viewing mode"><button id="viewArcade" type="button" aria-pressed="false">Classic arcade</button><button id="viewArena" type="button" aria-pressed="true">Arena view</button></div></div>
+  <p id="matchupStatus" role="status" style="color:var(--gold);font-size:14px;margin:0 0 12px"></p>
+  <details id="arenaSettings" class="menu-section settings-root">
+    <summary>Match settings <span>Equipment · styles · rules · visuals</span></summary>
+    <nav class="setup-tabs" role="tablist" aria-label="Arena setup">
     <button type="button" role="tab" id="tabArena" aria-selected="true" aria-controls="panelArena">Arena setup</button>
     <button type="button" role="tab" id="tabStyles" aria-selected="false" aria-controls="panelStyles">Fighting styles</button>
   </nav>
@@ -140,58 +201,43 @@ canvas{display:block;width:100%;height:auto;aspect-ratio:16/10}
   <section id="panelStyles" role="tabpanel" aria-labelledby="tabStyles" hidden>
     <p style="font-size:14px;color:var(--dim);margin:4px 0 10px">Choose disciplines and proficiency for each selected fighter. These settings apply to the next bout.</p>
     <div class="style-grid"><div class="corner r" style="border:1px solid var(--line);border-radius:12px;padding:12px"><h2 style="font-size:22px;color:var(--red)">Red corner</h2><p id="styleNameR" style="font-weight:600;margin:6px 0 12px"></p><label for="disciplineR">Primary discipline</label><select id="disciplineR"></select><label for="skillR">Primary proficiency (0–100)</label><input id="skillR" type="number" min="0" max="100" step="5" value="70" inputmode="numeric" style="width:100%"><label for="secondaryR">Secondary discipline</label><select id="secondaryR"></select><label for="skill2R">Secondary proficiency (0–100)</label><input id="skill2R" type="number" min="0" max="100" step="5" value="40" inputmode="numeric" style="width:100%"><small id="disciplineInfoR" style="display:block;color:var(--dim);margin-top:4px"></small></div><div class="corner b" style="border:1px solid var(--line);border-radius:12px;padding:12px"><h2 style="font-size:22px;color:var(--blue)">Blue corner</h2><p id="styleNameB" style="font-weight:600;margin:6px 0 12px"></p><label for="disciplineB">Primary discipline</label><select id="disciplineB"></select><label for="skillB">Primary proficiency (0–100)</label><input id="skillB" type="number" min="0" max="100" step="5" value="70" inputmode="numeric" style="width:100%"><label for="secondaryB">Secondary discipline</label><select id="secondaryB"></select><label for="skill2B">Secondary proficiency (0–100)</label><input id="skill2B" type="number" min="0" max="100" step="5" value="40" inputmode="numeric" style="width:100%"><small id="disciplineInfoB" style="display:block;color:var(--dim);margin-top:4px"></small></div></div>
-    <div class="controls">
-      <label class="tog"><input type="checkbox" id="styleMotion" checked> Discipline motion</label>
+    <details class="menu-section"><summary>Animation options</summary><div class="option-grid"><label class="tog"><input type="checkbox" id="styleMotion" checked> Discipline motion</label>
       <label class="tog"><input type="checkbox" id="expandedStrikes" checked> Expanded strike animation</label>
       <label class="tog"><input type="checkbox" id="weaponFlow" checked> Fluid weapon animation &amp; carriage</label>
       <label class="tog"><input type="checkbox" id="weaponExchange" checked> Weapon exchange effects</label>
-    </div>
+    </div></details>
     <button type="button" id="backArena" style="margin:4px 0 12px">Back to arena setup</button>
   </section>
-  <div class="hud">
-    <div class="side r"><div class="nm"><span id="nR"></span><span id="hR"></span></div><div class="bar hp"><i id="bR"></i></div><div class="bar thin st"><i id="sR"></i></div><div class="bar thin mn"><i id="mR"></i></div></div>
-    <div class="side b"><div class="nm"><span id="hB"></span><span id="nB"></span></div><div class="bar hp"><i id="bB"></i></div><div class="bar thin st"><i id="sB"></i></div><div class="bar thin mn"><i id="mB"></i></div></div>
-  </div>
-
-  <div class="view-controls" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0">
-    <div class="seg" role="group" aria-label="Viewing mode"><button id="viewArcade" type="button" aria-pressed="false">Classic arcade</button><button id="viewArena" type="button" aria-pressed="true">Arena view</button></div>
-    <small id="viewStatus" style="color:var(--dim)">Full arena camera</small><label class="tog"><input type="checkbox" id="assetTextures" checked> Environment textures</label><small id="assetStatus" role="status" style="color:var(--dim)">Loading environment assets…</small><label class="tog"><input type="checkbox" id="ashfallArt" checked> Ashfall art pack</label><button id="artImportButton" type="button">Import art pack</button><input id="artImport" type="file" accept=".json,application/json" hidden><small id="artStatus" role="status" style="color:var(--dim)">Checking for painted assets…</small><label class="tog"><input type="checkbox" id="arcadeDetail" checked> Arcade character detail</label><label class="tog"><input type="checkbox" id="arcadeShow" checked> Arcade presentation</label><label class="tog"><input type="checkbox" id="arcadeImpact" checked> Impact effects</label>
-  </div>
-  <div class="stage">
-    <canvas id="cv" width="800" height="500" aria-label="Arena view of the fight"></canvas>
-    <div class="banner" id="banner"><div><h2 id="banT"></h2><p id="banS"></p></div></div>
-  </div>
-
-  <div class="controls">
-    <button id="go">Ring the bell</button>
-    <button id="pause">Pause</button>
-    <div class="seg" role="group" aria-label="Speed" id="speed">
-      <button data-v="0.5" aria-pressed="false">½×</button><button data-v="1" aria-pressed="true">1×</button><button data-v="2" aria-pressed="false">2×</button><button data-v="4" aria-pressed="false">4×</button>
-    </div>
-    <label class="tog"><input type="checkbox" id="barrier" checked> Inside the Barrier</label>
-    <select id="ground" aria-label="Ground"><option value="arena">Ground: The Crucible</option><option value="ruin">Ground: The Ruin</option><option value="field">Ground: Forest field</option></select>
-    <label class="tog"><input type="checkbox" id="learnOn" checked> Fighters learn</label>
-    <label class="tog"><input type="checkbox" id="articulate" checked> Enhanced animation</label>
-    <label class="tog"><input type="checkbox" id="physicalMotion" checked> Advanced physical animation</label>
-    <label class="tog"><input type="checkbox" id="anatomical" checked> Anatomical models</label>
-    <label class="tog"><input type="checkbox" id="worldModels" checked> Detailed creatures &amp; objects</label>
-    <label class="tog"><input type="checkbox" id="sculpted" checked> Sculpted shading</label>
-    <label class="tog"><input type="checkbox" id="readability" checked> Combat cues</label>
-    <label class="tog"><input type="checkbox" id="physical" checked> Physical damage &amp; disarm</label>
-    <label class="tog"><input type="checkbox" id="retrieve" checked> Seek dropped gear</label>
-    <label class="tog"><input type="checkbox" id="grapple" checked> Grappling</label>
-    <label class="tog"><input type="checkbox" id="dramatic" checked> Dynamic fight rhythm</label>
-    <label class="tog"><input type="checkbox" id="interactions" checked> Physical interactions</label>
-    <label class="tog"><input type="checkbox" id="reactiveDefense" checked> Reactive defense</label>
-    <label class="tog"><input type="checkbox" id="connectedCombat" checked> Weapon combos &amp; connected exchanges</label>
-    <select id="mtype" aria-label="Match type"><option value="filed">Match: gear as filed</option><option value="nomagic">Match: as equipped, no guns or magic</option><option value="condemned">Match: Condemned Slot</option><option value="bare">Match: bare hands</option></select>
-  </div>
-  <p id="rule" style="color:var(--dim);font-size:14px;margin:-4px 0 12px"></p>
-  <p id="matchupStatus" role="status" style="color:var(--gold);font-size:14px;margin:0 0 12px"></p>
+    <details class="menu-section"><summary>Match rules</summary>
+      <div class="option-grid basic-rules"><select id="ground" aria-label="Ground"><option value="arena">Ground: The Crucible</option><option value="ruin">Ground: The Ruin</option><option value="field">Ground: Forest field</option></select><select id="mtype" aria-label="Match type"><option value="filed">Match: gear as filed</option><option value="nomagic">Match: as equipped, no guns or magic</option><option value="condemned">Match: Condemned Slot</option><option value="bare">Match: bare hands</option></select></div>
+      <div class="option-grid"><label class="tog"><input type="checkbox" id="barrier" checked> Inside the Barrier</label>
+<label class="tog"><input type="checkbox" id="learnOn" checked> Fighters learn</label>
+<label class="tog"><input type="checkbox" id="physical" checked> Physical damage &amp; disarm</label>
+<label class="tog"><input type="checkbox" id="retrieve" checked> Seek dropped gear</label>
+<label class="tog"><input type="checkbox" id="grapple" checked> Grappling</label>
+<label class="tog"><input type="checkbox" id="dramatic" checked> Dynamic fight rhythm</label>
+<label class="tog"><input type="checkbox" id="interactions" checked> Physical interactions</label>
+<label class="tog"><input type="checkbox" id="reactiveDefense" checked> Reactive defense</label>
+<label class="tog"><input type="checkbox" id="connectedCombat" checked> Weapon combos &amp; connected exchanges</label></div>
+      <div class="menu-notes"><p id="rule" style="color:var(--dim);font-size:14px;margin:-4px 0 12px"></p></div>
+    </details>
+    <details class="menu-section"><summary>Graphics &amp; presentation</summary>
+      <div class="option-grid"><label class="tog"><input type="checkbox" id="articulate" checked> Enhanced animation</label>
+<label class="tog"><input type="checkbox" id="physicalMotion" checked> Advanced physical animation</label>
+<label class="tog"><input type="checkbox" id="anatomical" checked> Anatomical models</label>
+<label class="tog"><input type="checkbox" id="worldModels" checked> Detailed creatures &amp; objects</label>
+<label class="tog"><input type="checkbox" id="sculpted" checked> Sculpted shading</label>
+<label class="tog"><input type="checkbox" id="readability" checked> Combat cues</label><small id="viewStatus" style="color:var(--dim)">Full arena camera</small><label class="tog"><input type="checkbox" id="assetTextures" checked> Environment textures</label><small id="assetStatus" role="status" style="color:var(--dim)">Loading environment assets…</small><label class="tog"><input type="checkbox" id="ashfallArt" checked> Ashfall art pack</label><button id="artImportButton" type="button">Import art pack</button><input id="artImport" type="file" accept=".json,application/json" hidden><small id="artStatus" role="status" style="color:var(--dim)">Checking for painted assets…</small><label class="tog"><input type="checkbox" id="arcadeDetail" checked> Arcade character detail</label><label class="tog"><input type="checkbox" id="arcadeShow" checked> Arcade presentation</label><label class="tog"><input type="checkbox" id="arcadeImpact" checked> Impact effects</label></div>
+    </details>
+  </details>
+  <details class="menu-section"><summary>Combat statistics</summary>
+    
+  
   <p id="rhythmStatus" style="color:var(--dim);font-size:14px;margin:0 0 6px"></p>
   <p id="defenseStatus" style="color:var(--dim);font-size:13px;margin:0 0 6px"></p>
   <p id="flowStatus" style="color:var(--dim);font-size:13px;margin:0 0 12px"></p>
-  <details class="card" open style="margin-bottom:12px"><summary style="cursor:pointer;color:var(--gold);font-weight:700">Physical condition</summary><p style="font-size:13px;color:var(--dim);margin:6px 0">Optional fictional injury states and dropped melee equipment. Reset each bout. Critical hits retain their existing damage multiplier.</p><div id="injuryReport" style="font-size:14px;white-space:pre-line" role="status">Ring the bell to inspect fighters.</div></details>
+    <details class="card" style="margin-bottom:12px"><summary style="cursor:pointer;color:var(--gold);font-weight:700">Physical condition</summary><p style="font-size:13px;color:var(--dim);margin:6px 0">Optional fictional injury states and dropped melee equipment. Reset each bout. Critical hits retain their existing damage multiplier.</p><div id="injuryReport" style="font-size:14px;white-space:pre-line" role="status">Ring the bell to inspect fighters.</div></details>
+  </details>
 </main>
 
 <style>
@@ -215,24 +261,19 @@ canvas{display:block;width:100%;height:auto;aspect-ratio:16/10}
 .cmp td:first-child{text-align:left;color:var(--dim)}
 .cmp .w{color:var(--gold);font-weight:600}
 </style>
-<section class="wrap cols" id="arenaReports" hidden>
-  <div class="card">
-    <h2>Fight log</h2>
+<section class="wrap report-stack" id="arenaReports" hidden>
+  <details class="menu-section" open><summary>Fight log</summary>
     <ul id="log"><li>Pick two fighters and ring the bell.</li></ul>
-  </div>
-  <div>
-    <div class="card odds">
-      <h2>The odds</h2>
+  </details>
+  <details class="menu-section odds"><summary>Simulation &amp; training</summary>
       <div style="display:flex;flex-wrap:wrap;gap:8px"><button id="oddsBtn">Run 500 fights</button><button id="trainBtn">Train 25 bouts</button><button id="forgetBtn">Forget training</button></div>
       <div id="oddsOut"><p>Runs the same matchup 500 times in an instant and counts who walks out.</p></div>
       <p id="trainOut" style="color:var(--dim);font-size:14px;margin:6px 0 0">Training runs real bouts on the chosen ground and both fighters learn from each one. Odds runs never teach anyone.</p>
-    </div>
-    <div class="card" style="margin-top:16px">
-      <h2>Tale of the tape</h2>
+  </details>
+  <details class="menu-section"><summary>Fighter comparison</summary>
       <p style="color:var(--dim);font-size:14px;margin:0">Skills come from the Taranis Class Codex: each class's active, passive, recovery and mastery skills, plus everything it inherits from the classes it is built from. The roster's class picks are suggestions — no class is on file for them yet.</p>
-      <table class="cmp" id="cmp"></table>
-    </div>
-  </div>
+      <div class="table-scroll"><table class="cmp" id="cmp"></table></div>
+  </details>
 </section>
 
 <style>
@@ -248,17 +289,15 @@ canvas{display:block;width:100%;height:auto;aspect-ratio:16/10}
 #hpPrev{color:var(--gold);font-weight:600}
 </style>
 <section class="wrap ed" id="rosterEditor" hidden>
-  <div class="card" style="margin-bottom:16px">
-    <h2>Bring in characters from the creators</h2>
+  <details class="menu-section"><summary>Import characters</summary>
     <p class="note">The six canon profiles from the Master Creator are already in the list. To add your own saved characters:</p>
     <p class="note"><b>Player Creator</b> or <b>Player Edition</b>: press <b>Copy roster code</b> on the Sheet step and paste it below. It brings in the whole roster at once.<br><b>Master Creator</b>: open a character's Sheet step, press <b>Copy sheet</b> and paste it below. You can paste several sheets together.</p>
     <label for="impText" style="margin-top:10px">Roster code or sheet</label>
     <textarea id="impText" placeholder="TARANIS-PLAYERS:…  or  ### Name …"></textarea>
     <div class="acts"><button id="impGo">Bring them in</button><button id="impClear">Remove all brought-in characters</button></div>
     <p class="note" id="impMsg"></p>
-  </div>
-  <div class="card">
-    <h2>Add a fighter</h2>
+  </details>
+  <details class="menu-section" open><summary>Create or edit a fighter</summary>
     <p class="note">Paste a stat block straight from a fighter's file (the ten numbers in order: Might, Agility, Endurance, Intellect, Awareness, Presence, Precision, Will, Mana, Fortune), or type them in. New fighters are kept in this browser.</p>
     <label for="paste" style="margin-top:10px">Paste a stat block</label>
     <textarea id="paste" placeholder="17 · 12 · 16 · 9 · 12 · 13 · 7 · 14 · 6 · 10"></textarea>
@@ -279,7 +318,7 @@ canvas{display:block;width:100%;height:auto;aspect-ratio:16/10}
       <button id="eDel">Delete a saved fighter</button>
     </div>
     <p class="note" id="eMsg"></p>
-  </div>
+  </details>
 </section>
 
 <script id="engine">
@@ -3603,7 +3642,7 @@ function showSetupTab(styles){
 $('tabArena').addEventListener('click',()=>showSetupTab(false));
 $('tabStyles').addEventListener('click',()=>showSetupTab(true));
 $('backArena').addEventListener('click',()=>showSetupTab(false));
-for(const side of ['R','B'])$('openStyle'+side).addEventListener('click',()=>showSetupTab(true));
+for(const side of ['R','B'])$('openStyle'+side).addEventListener('click',()=>{$('arenaSettings').open=true;showSetupTab(true);});
 
 $('readability').addEventListener('change',render);
 $('physical').addEventListener('change',changed);
@@ -3768,7 +3807,7 @@ function openCharacterSelect(){
 }
 function enterSelectedArena(){
  if(!byId($('selR').value)||!byId($('selB').value))return;
- $('characterSelect').hidden=true;$('arenaScreen').hidden=false;$('arenaReports').hidden=false;$('rosterEditor').hidden=false;
+ $('characterSelect').hidden=true;$('arenaScreen').hidden=false;$('arenaReports').hidden=false;$('rosterEditor').hidden=true;$('arenaSettings').open=false;
  showSetupTab(false);size();changed();
  if(typeof $('returnSelect').focus==='function')$('returnSelect').focus();
  if(typeof window.scrollTo==='function')window.scrollTo(0,0);
