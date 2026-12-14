@@ -844,7 +844,7 @@ function newMatch(dA,dB,opt,hooks){
   const n=Math.max(1,Math.min(30,opt.count|0||1));
   const fs=[mk(dA,0,opt)];
   for(let i=0;i<n;i++){const o=i===0?opt:Object.assign({},opt,{car:[opt.car&&opt.car[0],null]});const f=mk(dB,1,o);f.idx=i;if(n>1)f.nm=`${dB.name} ${i+1}`;fs.push(f);}
-  const m={time:0,over:false,winner:null,draw:false,map,f:fs,n,physical:!!opt.physical,retrieve:!!opt.retrieve,grappling:!!opt.grappling,drama:!!opt.drama&&n===1,interactions:!!opt.interactions&&n===1,reactiveDefense:!!opt.reactiveDefense&&n===1,connected:!!opt.connected&&n===1&&!dA.beast&&!dB.beast,flowStats:Array.from({length:2},()=>({links:0,replies:0,completed:0,strings:0,stringsDone:0,beats:0,branches:0,branchDone:0,replyStrings:0,replyDone:0})),defenseStats:[{block:0,parry:0,clash:0,interrupt:0},{block:0,parry:0,clash:0,interrupt:0}],rhythm:{side:null,streak:0,at:-99,sequence:0},grapples:[],dropped:[],
+  const m={time:0,over:false,winner:null,draw:false,map,f:fs,n,physical:!!opt.physical,retrieve:!!opt.retrieve,grappling:!!opt.grappling,drama:!!opt.drama&&n===1,interactions:!!opt.interactions&&n===1,reactiveDefense:!!opt.reactiveDefense&&n===1,connected:!!opt.connected&&n===1&&!dA.beast&&!dB.beast,flowStats:Array.from({length:2},()=>({links:0,replies:0,completed:0,strings:0,stringsDone:0,beats:0,branches:0,branchDone:0,replyStrings:0,replyDone:0})),defenseStats:[{block:0,parry:0,clash:0,interrupt:0},{block:0,parry:0,clash:0,interrupt:0}],rhythm:{side:null,streak:0,at:-99,sequence:0},throwStats:{landed:[0,0],resisted:0},grapples:[],dropped:[],
     log:(hooks&&hooks.log)||(()=>{}),fx:(hooks&&hooks.fx)||(()=>{})};
   m.f[0].x=map.sp[0][0];m.f[0].y=map.sp[0][1];
   m.f.slice(1).forEach((f,i)=>{const ring=Math.floor((i+1)/7),k=i===0?0:i,a=k*2.4,r=i===0?0:22+ring*22+(i%3)*6;f.x=map.sp[1][0]+Math.cos(a)*r+(map.kind==='field'?20:0)*Math.sign(Math.cos(a));f.y=map.sp[1][1]+Math.sin(a)*r*.6;MAP=map;keepIn(f);});
@@ -877,12 +877,49 @@ function releaseGrapple(g,m,reason){
   for(const p of [g.a,g.b]){if(p.grapple===g)p.grapple=null;p.grappleReady=m.time+5;p.mv=false;}
   if(reason==='interrupt')m.log('The clinch breaks apart.',-1);
 }
+/* AA-C35: fictional arcade throw state. One paid, resistible action per clinch. */
+function throwRating(p){
+ const ds=activeDisciplines(p),special=ds.reduce((v,d)=>v+(['judo','wrestling','sambo','mma','bjj'].includes(d.id)?d.skill/100*.85:0),0);
+ return Math.max(.5,1+special+(p.s[0]+p.s[1]+p.s[2]-15)*.035+(p.st/p.stMax-.5)*.65);
+}
+function beginGrappleThrow(g,m){
+ if(g.armed||g.a.st<15&&g.b.st<15)return false;
+ const a=g.a,b=g.b,ra=throwRating(a),rb=throwRating(b),winner=Math.random()<ra/(ra+rb)?a:b,loser=winner===a?b:a;
+ if(winner.st<15)return false;
+ const r=throwRating(winner),resist=throwRating(loser);
+ if(Math.random()>clamp(.48+(r-resist)*.20,.20,.78)){
+  winner.st=Math.max(0,winner.st-5);
+  m.throwStats.resisted++;
+  m.log(loser.nm+' resists the throw attempt.',loser.side,true);m.fx('condition',loser,0,null,{text:'THROW RESISTED'});return false;
+ }
+ const dx=loser.x-winner.x,dy=loser.y-winner.y,d=Math.hypot(dx,dy)||1;
+ g.phase='throw';g.phaseAt=m.time;g.throwDuration=.68;g.thrower=winner;g.thrown=loser;
+ g.origin={x:loser.x,y:loser.y};g.travel={x:dx/d*30,y:dy/d*30};
+ winner.st=Math.max(0,winner.st-15);loser.st=Math.max(0,loser.st-8);
+ m.log(winner.nm+' launches '+loser.nm+' out of the clinch.',winner.side,true);m.fx('condition',winner,0,null,{text:'THROW'});return true;
+}
+function updateThrow(g,m){
+ const p=g.thrown,w=g.thrower,q=clamp((m.time-g.phaseAt)/g.throwDuration,0,1),travel=q*q*(3-2*q);
+ p.x=g.origin.x+g.travel.x*travel;p.y=g.origin.y+g.travel.y*travel;keepIn(p);
+ if(q<1)return;
+ releaseGrapple(g,m,'resolved');
+ p.groundAt=m.time;p.groundUntil=m.time+1.25;p.throwLandAt=m.time;p.state='idle';p.t=0;p.mv=false;p.act=null;p.sp=false;p.cd=Math.max(p.cd,.65);
+ w.cd=Math.max(w.cd,.55);w.poseAt=m.time;w.poseK='shove';
+ // Modest arcade impact damage, exactly once, using the ordinary result path.
+ const damage=Math.max(.05,snap05(Math.min(p.max*.045,2.5+w.s[0]*.45)));
+ w.src='melee';m.throwStats.landed[w.side]++;
+ m.log(p.nm+' hits the floor ('+f2(damage)+' impact damage).',w.side,true);
+ m.fx('condition',p,0,w,{text:'THROW LANDING'});
+ land(w,p,m,damage);p.kx=0;
+ if(p.down)p.downAt=m.time-.76;
+}
 function updateGrapples(m,dt){
   if(!m.grappling)return;
   for(const g of m.grapples){
     if(g.done)continue;
     const a=g.a,b=g.b;
-    if(m.over||a.down||b.down||a.fleeing||b.fleeing||Math.hypot(a.x-b.x,a.y-b.y)>65){releaseGrapple(g,m,'interrupt');continue;}
+    if(m.over||a.down||b.down||a.fleeing||b.fleeing||(g.phase!=='throw'&&Math.hypot(a.x-b.x,a.y-b.y)>65)){releaseGrapple(g,m,'interrupt');continue;}
+    if(g.phase==='throw'){updateThrow(g,m);continue;}
     const dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy)||1,desired=11*(a.sz+b.sz),shift=Math.max(-4*dt,Math.min(22*dt,(d-desired)*.5));
     a.x+=dx/d*shift;a.y+=dy/d*shift;b.x-=dx/d*shift;b.y-=dy/d*shift;
     a.f=dx>=0?1:-1;b.f=-a.f;keepIn(a);keepIn(b);
@@ -896,6 +933,7 @@ function updateGrapples(m,dt){
     if(m.time-g.at<g.duration)continue;
     if(m.interactions&&g.phase==='struggle'){
       const r=Math.random();
+      if(!g.armed&&r<.55&&beginGrappleThrow(g,m))continue;
       if(!g.armed&&r<.40){g.phase='ground';g.phaseAt=m.time;g.groundDuration=1.05+Math.random()*.55;m.log(a.nm+' and '+b.nm+' tumble into a ground struggle.',-1,true);m.fx('condition',a,0,null,{text:'GROUND STRUGGLE'});continue;}
       if(g.armed&&m.physical&&r<.28){const candidates=[a,b].filter(p=>W[p.wk].len&&!W[p.wk].nat);const p=candidates[Math.floor(Math.random()*candidates.length)];releaseGrapple(g,m,'resolved');if(p&&dropHeld(p,m)){m.log('The weapon comes loose as the pair break apart.',-1,true);}else m.log('The weapon struggle breaks apart.',-1);continue;}
     }
@@ -2347,7 +2385,7 @@ function fxContact(kind,p,dmg,src,extra){
   fxShock(armed?cx:x,armed?cy:y,.7,armed?'#ebcd91':'#c3c7bc');return;
  }
  if(kind==='condition'){
-  if(extra?.text==='KNOCKDOWN'||extra?.text==='GROUND STRUGGLE'){fxDust(p.x,p.y,13,1.35);fxShock(p.x,p.y-2,1.1);}
+  if(extra?.text==='KNOCKDOWN'||extra?.text==='GROUND STRUGGLE'||extra?.text==='THROW LANDING'){fxDust(p.x,p.y,13,1.35);fxShock(p.x,p.y-2,1.1);}
   if(extra?.event==='drop'){const item=extra.item;fxBurst(item?.x??p.x,item?.y??p.y,-ux,-.7,6,['#ddc49a','#878e8b'],1.3,.65);fxDust(item?.x??p.x,item?.y??p.y,4);}
   return;
  }
@@ -3234,9 +3272,10 @@ function originalFighter(p){
   if(p.buffT>0){ctx.fillStyle='rgba(255,90,40,.18)';ctx.beginPath();ctx.ellipse(p.x,p.y-H*.5,H*.42,H*.62,0,0,7);ctx.fill();}
   if(p.wardT>0){ctx.strokeStyle='rgba(159,215,255,.7)';ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(p.x,p.y-H*.5,H*.45,H*.65,0,0,7);ctx.stroke();}
   const P=poseOf(p,T);blendExchange(p,P);
-  const hq=(T-(p.hopAt||-9))/(p.hopDur||.3),lift=hq>=0&&hq<1&&!p.down?Math.sin(Math.PI*hq)*H*.24:0;
+  const hq=(T-(p.hopAt||-9))/(p.hopDur||.3),lift=(hq>=0&&hq<1&&!p.down?Math.sin(Math.PI*hq)*H*.24:0)+throwLift(p,T,H);
   ctx.save();if(p.hidT>.8&&!p.down)ctx.globalAlpha=.5;ctx.translate(p.x,p.y-lift);ctx.scale(p.f,1);
   if(p.down){const a=ease((T-p.downAt)/.45);ctx.translate(-a*H*.12,0);ctx.rotate(-a*1.5);P.lean=-.1*a;P.uF=2.4;P.fF=2.6;P.uB=2.8;P.fB=3;P.head=-.3;}
+  else if(p.grapple?.phase==='throw'){const g=p.grapple,q=animClamp((T-g.phaseAt)/g.throwDuration);ctx.rotate(g.thrown===p?-q*1.48:.2*Math.sin(Math.PI*q));}
   else if(p.grapple?.phase==='ground'){ctx.rotate(-ease((T-p.grapple.phaseAt)/.36)*1.25);}
   else if(p.groundAt!==undefined&&T<p.groundUntil){const q=(T-p.groundAt)/Math.max(.01,p.groundUntil-p.groundAt);ctx.rotate(-(q<.28?ease(q/.28):q<.66?1:1-ease((q-.66)/.34))*1.30);}
   else if(p.upAt&&T-p.upAt<.9){const k=T-p.upAt<.35?ease((T-p.upAt)/.35):1-ease((T-p.upAt-.35)/.55);ctx.rotate(-k*1.1);}
@@ -3482,6 +3521,10 @@ const PHYSICAL_CLIPS={
  kneel:{lean:.22,head:.10,tF:.85,sF:1.64,tB:1.08,sB:2.73,uF:1.04,fF:.41,uB:1.58,fB:1.14,dx:0},
  rise:{lean:.16,head:.02,tF:1.04,sF:1.85,tB:1.94,sB:1.96,uF:1.09,fF:-.40,uB:1.41,fB:-.45,dx:0}
 };
+function throwLift(p,T,H){
+ const g=p.grapple;if(g?.phase!=='throw'||g.done||g.thrown!==p)return 0;
+ return Math.sin(Math.PI*animClamp((T-g.phaseAt)/g.throwDuration))*H*.62;
+}
 function physicalFrame(p,P,T){
  if(!physicalPoseActive(p,T))return null;
  const g=p.grapple,seed=Math.floor(Math.abs((p.seed||0)*1000)),variant=seed%3;
@@ -3497,6 +3540,7 @@ function physicalFrame(p,P,T){
   return keyframe([[0,base,0,0],[.35,clip('tuck'),angle*.46,.48],[.78,clip('sprawl'),angle,1],[1,clip('sprawl'),angle,1]],(T-p.downAt)/.76);
  }
  if(g&&!g.done&&!match.over){
+  if(g.phase==='throw'){const q=animClamp((T-g.phaseAt)/g.throwDuration);if(g.thrown===p)return keyframe([[0,base,0,0],[.25,clip('tuck'),-.55,.3],[.7,clip('sprawl'),-1.42,1],[1,clip('sprawl'),-1.48,1]],q);return keyframe([[0,base,0,0],[.25,clip('brace'),.12,0],[.58,withP(base,{lean:.40,uF:.22,fF:.15,uB:.68,fB:.3}),.24,0],[1,clip('rise'),0,0]],q);}
   const role=g.a===p?1:-1,phase=T-(g.phase==='ground'?g.phaseAt:g.at);
   const sway=Math.sin(phase*6.5),pulse=Math.cos(phase*6.5);
   if(g.phase==='ground'){
@@ -3511,6 +3555,7 @@ function physicalFrame(p,P,T){
  const q=returning?(T-p.groundAt)/Math.max(.01,p.groundUntil-p.groundAt):(T-p.upAt)/.9;
  const angle=[-1.35,1.24,-1.49][variant];
  const tuck=clip('tuck'),sprawl=clip('sprawl'),brace=clip('brace'),kneel=clip('kneel'),rise=clip('rise');
+ if(returning&&p.throwLandAt===p.groundAt)return keyframe([[0,sprawl,-1.48,1],[.40,sprawl,-1.48,1],[.62,brace,-.85,.65],[.82,kneel,-.15,.25],[1,base,0,0]],q);
  return keyframe([[0,base,0,0],[.22,tuck,angle*.65,.65],[.42,sprawl,angle,1],[.59,brace,angle*.72,.83],[.79,kneel,angle*.12,.28],[.94,rise,0,0],[1,base,0,0]],q);
 }
 function pairedVisualHands(p,T,H,face,lift,recoil,shF,shB,L){
@@ -3539,7 +3584,7 @@ function articulatedFighter(p){
   const motion=articulatedPose(p,T,H),{P,gait,dir,weight}=motion;
   const linked=p.grapple&&!p.grapple.done&&!match.over&&!p.down,face=linked?p.f:motion.face,turn=linked?1:motion.turn;
   const cue=cuePose(p,P,face);
-  const hq=(T-(p.hopAt||-9))/(p.hopDur||.3),lift=hq>=0&&hq<1&&!p.down?Math.sin(Math.PI*hq)*H*.24:0;
+  const hq=(T-(p.hopAt||-9))/(p.hopDur||.3),lift=(hq>=0&&hq<1&&!p.down?Math.sin(Math.PI*hq)*H*.24:0)+throwLift(p,T,H);
   ctx.save();if(p.hidT>.8&&!p.down)ctx.globalAlpha=.5;ctx.translate(p.x+cue.recoil*H*.035,p.y-lift);ctx.scale(face*turn,1);
   let fall=0,rotation=0;
   const physicalFrameNow=physicalFrame(p,P,T);
@@ -3579,7 +3624,7 @@ function articulatedFighter(p){
   if(twoHand){
     const r=visualWeaponGrip(shF,shB,haF,wAng,gripGeometry(wk).back*s,L);elF=r.elF;haF=r.haF;elB=r.elB;haB=r.haB;
   }
-  if(linked&&p.grapple.phase!=='ground'&&physicalMotionOn(p)){const r=pairedVisualHands(p,T,H,face,lift,cue.recoil,shF,shB,L);elF=r.elF;haF=r.haF;elB=r.elB;haB=r.haB;}
+  if(linked&&!['ground','throw'].includes(p.grapple.phase)&&physicalMotionOn(p)){const r=pairedVisualHands(p,T,H,face,lift,cue.recoil,shF,shB,L);elF=r.elF;haF=r.haF;elB=r.elB;haB=r.haB;}
   else if(linked&&p.grapple.phase!=='ground'){const other=p.grapple.a===p?p.grapple.b:p.grapple.a,midx=(p.x+other.x)*.5,midy=(p.y+other.y)*.5-H*.63;
     const tx=(midx-p.x-cue.recoil*H*.035)/face,ty=midy-p.y+lift;
     const a=ik(shF[0],shF[1],tx,ty,L.ua,L.fa),b=ik(shB[0],shB[1],tx-face*H*.025,ty+H*.055,L.ua,L.fa);elF=a[0];haF=a[1];elB=b[0];haB=b[1];}
@@ -3799,7 +3844,7 @@ function line(x1,y1,x2,y2,c,w){ctx.strokeStyle=c;ctx.lineWidth=w;ctx.beginPath()
 /* ---------- HUD ---------- */
 function setHud(){
   const fs=$('flowStatus');
-  fs.textContent=!$('connectedCombat').checked?'Connected exchanges disabled':Number($('cntB').value)>1?'Group combat · original exchange rules':match?.connected?match.f.map(p=>{const t=match.flowStats[p.side];return p.nm+': '+t.links+' linked attempts · '+t.replies+' responses · '+t.completed+' landed follow-ups · '+t.stringsDone+'/'+t.strings+' combos · '+t.branchDone+'/'+t.branches+' alternate finishes · '+t.replyDone+'/'+t.replyStrings+' reply combos'+(p.lastCombo?' · Last: '+p.lastCombo:'');}).join('  |  '):'Weapon combos · available in fighter duels';
+  fs.textContent=!$('connectedCombat').checked?'Connected exchanges disabled':Number($('cntB').value)>1?'Group combat · original exchange rules':match?.connected?match.f.map(p=>{const t=match.flowStats[p.side];return p.nm+': '+t.links+' linked attempts · '+t.replies+' responses · '+t.completed+' landed follow-ups · '+t.stringsDone+'/'+t.strings+' combos · '+(match.throwStats?.landed[p.side]||0)+' throws · '+t.branchDone+'/'+t.branches+' alternate finishes · '+t.replyDone+'/'+t.replyStrings+' reply combos'+(p.lastCombo?' · Last: '+p.lastCombo:'');}).join('  |  '):'Weapon combos · available in fighter duels';
   const ds=$('defenseStatus');
   if(!$('reactiveDefense').checked)ds.textContent='Reactive defense disabled';
   else if(Number($('cntB').value)>1)ds.textContent='Group combat · original defense';
