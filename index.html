@@ -29,7 +29,7 @@ header p{margin:4px 0 0;color:var(--dim);font-size:15px}
 </style>
 <header class="wrap">
   <h1>The Crucible · fight simulator</h1>
-  <small style="color:var(--gold)">CURRENT BUILD · Matchup Preview Fix 01</small>
+  <small style="color:var(--gold)">CURRENT BUILD · Sculpted Models 01</small>
   <p>Ashmere · Year 755. Put two fighters in, ring the bell, and let their stats fight it out.</p>
 </header>
 
@@ -93,6 +93,7 @@ canvas{display:block;width:100%;height:auto;aspect-ratio:16/10}
     <label class="tog"><input type="checkbox" id="articulate" checked> Enhanced animation</label>
     <label class="tog"><input type="checkbox" id="anatomical" checked> Anatomical models</label>
     <label class="tog"><input type="checkbox" id="worldModels" checked> Detailed creatures &amp; objects</label>
+    <label class="tog"><input type="checkbox" id="sculpted" checked> Sculpted shading</label>
     <label class="tog"><input type="checkbox" id="readability" checked> Combat cues</label>
     <label class="tog"><input type="checkbox" id="physical" checked> Physical damage &amp; disarm</label>
     <label class="tog"><input type="checkbox" id="retrieve" checked> Seek dropped gear</label>
@@ -1565,7 +1566,7 @@ function drawOb(o,fs){
   }else if(o.type==='pillar'){
     const h=o.broken?28+o.h*18:62+o.h*14;
     ctx.fillStyle='rgba(0,0,0,.25)';ctx.beginPath();ctx.ellipse(o.x+5,o.y+2,o.r*1.4,o.r*.45,0,0,7);ctx.fill();
-    ctx.fillStyle='#b9a88a';ctx.fillRect(o.x-o.r,o.y-h,o.r*2,h);ctx.fillStyle='#9c8c70';ctx.fillRect(o.x+o.r*.3,o.y-h,o.r*.7,h);
+    ctx.fillStyle=sculpted()&&detail?modelLight([o.x-o.r,o.y],[o.x+o.r,o.y],'#b9a88a','#d6c5a6'):'#b9a88a';ctx.fillRect(o.x-o.r,o.y-h,o.r*2,h);ctx.fillStyle='#9c8c70';ctx.fillRect(o.x+o.r*.3,o.y-h,o.r*.7,h);
     ctx.fillStyle='#cdbd9d';ctx.beginPath();if(o.broken){ctx.moveTo(o.x-o.r,o.y-h);ctx.lineTo(o.x-o.r*.3,o.y-h-8);ctx.lineTo(o.x+o.r*.2,o.y-h-2);ctx.lineTo(o.x+o.r,o.y-h-10);ctx.lineTo(o.x+o.r,o.y-h);}else ctx.ellipse(o.x,o.y-h,o.r,o.r*.35,0,0,7);ctx.fill();
     ctx.fillStyle='#a89878';ctx.fillRect(o.x-o.r*1.25,o.y-6,o.r*2.5,7);
     if(detail){for(const t of [.27,.56,.81])seg([[o.x-o.r,o.y-h*t],[o.x+o.r,o.y-h*t]],.8,'#81725e');seg([[o.x-o.r*.40,o.y-h+8],[o.x-o.r*.40,o.y-8]],1.4,'#d8c9aa');if(o.broken)seg([[o.x+o.r*.15,o.y-h],[o.x-o.r*.21,o.y-h*.75],[o.x+o.r*.09,o.y-h*.55]],1,'#675d50');}
@@ -1842,16 +1843,43 @@ function bodyModel(p,H){
     metal:['#705d4b','#87766a','#69737b','#75828d'][a],metalLight:['#b29b83','#c0ae97','#b0c3cd','#d0dce2'][a],
     skin:p.d.id==='b-varn'?'#96805a':p.d.id==='b-gnome'?'#c5ab86':skin,outline:'#211c1c',boot:'#403d38',belt:'#41332c'};
 }
+/* AA-C12: curved silhouettes and local material lighting. No new simulation state. */
+function sculpted(){return $('sculpted').checked;}
+const shadeCache=new Map();
+function modelShade(c,amount){
+ if(typeof c!=='string'||!/^#[0-9a-f]{6}$/i.test(c))return c;
+ const key=c+':'+amount;if(shadeCache.has(key))return shadeCache.get(key);
+ const v=parseInt(c.slice(1),16),ch=n=>Math.round(Math.max(0,Math.min(255,amount>=0?n+(255-n)*amount:n*(1+amount))));
+ const out='#'+[ch(v>>16),ch((v>>8)&255),ch(v&255)].map(n=>n.toString(16).padStart(2,'0')).join('');
+ if(shadeCache.size<256)shadeCache.set(key,out);return out;
+}
+function modelLight(a,b,c,hi){
+ if(Math.hypot(b[0]-a[0],b[1]-a[1])<.01)return c;
+ const g=ctx.createLinearGradient(a[0],a[1],b[0],b[1]);
+ g.addColorStop(0,hi||modelShade(c,.25));g.addColorStop(.38,c);g.addColorStop(1,modelShade(c,-.38));return g;
+}
+function finishModel(fill,edge,width){
+ ctx.fillStyle=fill;ctx.fill();if(edge){ctx.strokeStyle=edge;ctx.lineWidth=width;ctx.stroke();}
+}
 function modelPoly(pts,fill,edge='#211c1c',width=1){
   ctx.beginPath();ctx.moveTo(pts[0][0],pts[0][1]);for(let i=1;i<pts.length;i++)ctx.lineTo(pts[i][0],pts[i][1]);ctx.closePath();ctx.fillStyle=fill;ctx.fill();
   if(edge){ctx.strokeStyle=edge;ctx.lineWidth=width;ctx.stroke();}
 }
 function modelOval(q,rx,ry,fill,edge='#211c1c',width=1,angle=0){
-  ctx.beginPath();ctx.ellipse(q[0],q[1],Math.max(.2,rx),Math.max(.2,ry),angle,0,Math.PI*2);ctx.fillStyle=fill;ctx.fill();if(edge){ctx.strokeStyle=edge;ctx.lineWidth=width;ctx.stroke();}
+  ctx.beginPath();ctx.ellipse(q[0],q[1],Math.max(.2,rx),Math.max(.2,ry),angle,0,Math.PI*2);const mat=sculpted()&&edge&&Math.min(rx,ry)>2.2&&typeof fill==='string'&&/^#[0-9a-f]{6}$/i.test(fill)?modelLight([q[0]-rx*.5,q[1]-ry],[q[0]+rx*.45,q[1]+ry],fill):fill;finishModel(mat,edge,width);
 }
 function modelSegment(a,b,ra,rb,fill,highlight,H,edge='#211c1c'){
   const dx=b[0]-a[0],dy=b[1]-a[1],d=Math.hypot(dx,dy)||.001,nx=-dy/d,ny=dx/d;
   const v=(q,r)=>[q[0]+nx*r,q[1]+ny*r],w=Math.max(.6,H*.012);
+  if(sculpted()&&d>.03){
+    const ax=dx/d,ay=dy/d,cap=Math.min(d*.22,ra*.48),end=Math.min(d*.20,rb*.50);
+    const q=(t,r)=>[a[0]+dx*t+nx*r,a[1]+dy*t+ny*r];
+    ctx.beginPath();ctx.moveTo(...v(a,-ra));ctx.quadraticCurveTo(...q(.42,-ra*1.12),...v(b,-rb));
+    ctx.quadraticCurveTo(b[0]+ax*end,b[1]+ay*end,...v(b,rb));
+    ctx.quadraticCurveTo(...q(.42,ra*1.05),...v(a,ra));
+    ctx.quadraticCurveTo(a[0]-ax*cap,a[1]-ay*cap,...v(a,-ra));ctx.closePath();
+    finishModel(modelLight(v(a,-ra),v(a,ra),fill,highlight),edge,w*.75);return;
+  }
   modelPoly([v(a,ra),v(b,rb),v(b,-rb),v(a,-ra)],fill,edge,w);
   // Narrow bevel on the light-facing side, with a shaded opposite panel.
   modelPoly([v(a,-ra*.76),v(b,-rb*.76),v(b,-rb*.27),v(a,-ra*.27)],highlight,null);
@@ -1866,6 +1894,7 @@ function modelLimb(m,a,b,c,kind,far){
   modelOval(b,upper*.72,upper*.72,armor>=2?m.metal:m.clothLight,m.outline,H*.011);
   modelSegment(b,c,lower*(1+armor*.1),lower*.68,armor>=1?m.metal:m.cloth,armor>=1?m.metalLight:m.clothLight,H);
   if(armor===3)modelOval(b,upper*.50,upper*.50,m.metalLight,m.outline,H*.01);
+  if(sculpted()&&armor>=1){const dx=c[0]-b[0],dy=c[1]-b[1],len=Math.hypot(dx,dy)||1,nx=-dy/len,ny=dx/len;for(const t of [.26,.73]){const x=b[0]+dx*t,y=b[1]+dy*t,r=lower*.78;seg([[x-nx*r,y-ny*r],[x+nx*r,y+ny*r]],Math.max(.45,H*.010),m.outline);}}
   ctx.restore();
 }
 function modelBoot(m,ankle,toe,far){
@@ -1874,6 +1903,7 @@ function modelBoot(m,ankle,toe,far){
   modelPoly([[-H*.045,-H*.046],[H*.015,-H*.057],[len*.72,-H*.034],[len,-H*.018],[len,H*.018],[-H*.046,H*.022]],m.boot,m.outline,H*.012);
   modelPoly([[-H*.043,H*.008],[len,H*.005],[len,H*.019],[-H*.043,H*.023]],'#1e1c1b',null);
   if(m.a>=2)modelPoly([[H*.018,-H*.041],[len*.73,-H*.029],[len*.9,-H*.008],[H*.026,-H*.008]],m.metal,null);
+  if(sculpted()){seg([[-H*.022,-H*.035],[len*.45,-H*.025]],Math.max(.45,H*.009),'#8a7e68');for(let i=0;i<3;i++)seg([[len*(.27+i*.16),H*.011],[len*(.27+i*.16),H*.020]],Math.max(.45,H*.008),'#161515');}
   ctx.restore();
 }
 function modelHand(m,wrist,elbow,far,open=false){
@@ -1888,15 +1918,17 @@ function modelTorso(m,hip,waist,ch,nk){
   const H=m.H,a=m.a,b=m.bulk,dx=ch[0]-hip[0],dy=ch[1]-hip[1],d=Math.hypot(dx,dy)||.001,n=[-dy/d,dx/d];
   const side=(q,r)=>[q[0]+n[0]*r,q[1]+n[1]*r],sw=H*(.096+a*.012)*b,ww=H*.057*b,hw=H*.074*b;
   modelSegment(hip,waist,hw,ww,m.cloth,m.clothLight,H);
-  modelPoly([side(ch,sw),side(waist,ww),side(waist,-ww),side(ch,-sw),[ch[0]+dx*.12,ch[1]+dy*.12]],m.cloth,m.outline,H*.014);
+  if(sculpted()){const top=[ch[0]+dx*.12,ch[1]+dy*.12],mid=[(ch[0]+waist[0])*.5,(ch[1]+waist[1])*.5];ctx.beginPath();ctx.moveTo(...side(ch,-sw));ctx.quadraticCurveTo(...side(mid,-sw*.92),...side(waist,-ww));ctx.quadraticCurveTo(...hip,...side(waist,ww));ctx.quadraticCurveTo(...side(mid,sw*.97),...side(ch,sw));ctx.quadraticCurveTo(...top,...side(ch,-sw));ctx.closePath();finishModel(modelLight(side(ch,-sw),side(ch,sw),m.cloth,m.clothLight),m.outline,H*.012);}
+  if(!sculpted())modelPoly([side(ch,sw),side(waist,ww),side(waist,-ww),side(ch,-sw),[ch[0]+dx*.12,ch[1]+dy*.12]],m.cloth,m.outline,H*.014);
   if(a){
-    modelPoly([side(ch,sw*.91),side(waist,ww*.83),side(waist,-ww*.83),side(ch,-sw*.91)],m.metal,m.outline,H*.012);
+    modelPoly([side(ch,sw*.91),side(waist,ww*.83),side(waist,-ww*.83),side(ch,-sw*.91)],sculpted()?modelLight(side(ch,-sw),side(ch,sw),m.metal,m.metalLight):m.metal,m.outline,H*.012);
     modelPoly([side(ch,-sw*.72),side(waist,-ww*.62),side(waist,-ww*.16),side(ch,-sw*.19)],m.metalLight,null);
     if(a>=2)for(const t of [.28,.57,.80]){const q=[ch[0]+(waist[0]-ch[0])*t,ch[1]+(waist[1]-ch[1])*t],r=sw*(1-t)+ww*t;seg([side(q,-r*.82),side(q,r*.82)],Math.max(.55,H*.013),m.outline);}
   }
   // Team tabard strip and belt are visual only, not faction insignia.
   modelPoly([side(ch,-sw*.16),side(waist,-ww*.13),side(waist,ww*.20),side(ch,sw*.20)],m.team,null);
   modelSegment([hip[0]+dx*.17,hip[1]+dy*.17],waist,ww*1.13,ww*1.12,m.belt,'#71604b',H);
+  if(sculpted()){const q=side(waist,ww*.20);modelOval(q,H*.018,H*.013,'#b09b79',m.outline,H*.008);if(a>=2)for(const t of [-1,1]){const r=side(ch,sw*.70*t);modelOval(r,H*.011,H*.011,'#d1c7ad',m.outline,H*.006);}}
   modelSegment(ch,nk,H*.029,H*.025,m.a?m.cloth:m.skin,m.clothLight,H);
 }
 function modelShoulder(m,q,far){
@@ -1905,13 +1937,15 @@ function modelShoulder(m,q,far){
 function modelHead(m,hd,ha,r,flash){
   ctx.save();ctx.translate(hd[0],hd[1]);ctx.rotate(ha*.60);
   if(m.a>=2){
-    modelPoly([[-r*.91,-r*.61],[-r*.40,-r*1.03],[r*.60,-r*.96],[r*.97,-r*.29],[r*.83,r*.65],[r*.30,r*.96],[-r*.62,r*.72]],flash?'#f5eee2':m.metal,m.outline,r*.10);
+    modelPoly([[-r*.91,-r*.61],[-r*.40,-r*1.03],[r*.60,-r*.96],[r*.97,-r*.29],[r*.83,r*.65],[r*.30,r*.96],[-r*.62,r*.72]],flash?'#f5eee2':sculpted()?modelLight([-r,-r],[r,r],m.metal,m.metalLight):m.metal,m.outline,r*.10);
     modelPoly([[-r*.67,-r*.56],[-r*.30,-r*.87],[r*.54,-r*.78],[r*.66,-r*.48]],m.metalLight,null);
     modelPoly([[r*.02,-r*.22],[r*.94,-r*.33],[r*.89,r*.09],[r*.04,r*.03]],'#24272b',m.outline,r*.07);
     seg([[r*.30,-r*.12],[r*.83,-r*.17]],Math.max(.7,r*.13),m.team);
+    if(sculpted()){seg([[-r*.56,-r*.34],[-r*.56,r*.42]],Math.max(.5,r*.07),m.outline);modelOval([-r*.48,r*.44],r*.11,r*.10,m.metalLight,m.outline,r*.045);}
     if(m.a===3)modelPoly([[r*.13,r*.18],[r*.91,r*.12],[r*.70,r*.64],[r*.14,r*.81]],m.metalLight,m.outline,r*.07);
   }else{
     modelOval([0,0],r*.83,r*1.02,flash?'#f5eee2':m.skin,m.outline,r*.10);
+    if(sculpted()){modelOval([-r*.43,r*.06],r*.19,r*.28,m.skin,m.outline,r*.07);modelOval([r*.19,r*.26],r*.38,r*.38,modelShade(m.skin,-.18),null);}
     modelPoly([[-r*.86,-r*.28],[-r*.67,-r*.88],[r*.29,-r*1.02],[r*.74,-r*.55],[r*.34,-r*.42],[-r*.30,-r*.32]],m.a?m.cloth:'#4e4037',m.outline,r*.08);
     modelPoly([[r*.45,-r*.15],[r*.96,r*.10],[r*.50,r*.30]],m.skin,m.outline,r*.06);
     seg([[r*.31,-r*.20],[r*.58,-r*.20]],Math.max(.6,r*.12),'#292321');
@@ -2038,6 +2072,7 @@ function creatureHead(U,hx,hy,sc,jaw,dip,c){
  modelPoly([[hx+R*.05,hy-R*.16],[hx+R*nose,hy+R*.015],[hx+R*(nose-.025),hy+R*.12],[hx+R*.08,hy+R*.10]],c[1],c[2],.7);
  modelPoly([[hx+R*.08,hy+R*.12],[hx+R*nose,hy+R*(.13+jaw*.18)],[hx+R*.20,hy+R*(.23+jaw*.10)]],c[0],c[2],.65);
  modelOval([hx+R*nose,hy+R*.04],R*.065,R*.055,c[2],null);
+ if(sculpted()){modelOval([hx-R*.03,hy+R*.10],R*.19,R*.12,modelShade(c[0],-.14),null);seg([[hx+R*.15,hy+R*.115],[hx+R*nose,hy+R*.12]],Math.max(.45,R*.025),c[2]);}
  if(round)modelOval([hx-R*.20,hy-R*.24],R*.12,R*.13,c[0],c[2],.6);
  else if(k==='wyvern')modelPoly([[hx-R*.25,hy-R*.1],[hx-R*.48,hy-R*.48],[hx-R*.05,hy-R*.26]],c[1],c[2],.7);
  else{modelPoly([[hx-R*.22,hy-R*.18],[hx-R*.20,hy-R*.53],[hx+R*.03,hy-R*.22]],c[0],c[2],.7);modelPoly([[hx-R*.12,hy-R*.22],[hx-R*.15,hy-R*.40],[hx-R*.01,hy-R*.24]],c[1],null);}
@@ -2046,10 +2081,21 @@ function creatureHead(U,hx,hy,sc,jaw,dip,c){
 }
 function creatureBody(U,hipX,legY,shX,shY,c,p){
  const k=c[3],mid=[(hipX+shX)/2,(legY+shY)/2],len=(shX-hipX)*.55,thick=U*(k==='bear'?.48:k==='wyvern'?.32:k==='cat'?.30:.34);
+ if(sculpted()){
+ const h=hipX,s=shX,y=legY,z=shY,t=thick,back=k==='bear'?1.18:1,belly=k==='cat'?.73:1;
+ ctx.beginPath();ctx.moveTo(h-U*.36,y);ctx.bezierCurveTo(h-U*.49,y-t*.75,h+U*.04,y-t*back,mid[0],mid[1]-t*.80);
+ ctx.bezierCurveTo(s-U*.60,z-t*.96,s+U*.32,z-t*1.16,s+U*.40,z-t*.05);
+ ctx.bezierCurveTo(s+U*.42,z+t*.67,s-U*.18,z+t*1.0,mid[0],mid[1]+t*belly);
+ ctx.bezierCurveTo(h+U*.02,y+t*.92,h-U*.40,y+t*.53,h-U*.36,y);ctx.closePath();
+ finishModel(modelLight([mid[0],mid[1]-t],[mid[0],mid[1]+t],c[0],c[1]),c[2],Math.max(.65,U*.025));
+ modelOval([s-U*.11,z-t*.02],U*.30,t*.68,modelShade(c[0],.08),null);
+ if(k==='wolf'||k==='hound'||k==='bear')for(let i=0;i<5;i++){const x=s-U*.46+i*U*.16;modelPoly([[x,z-t*.78],[x+U*.08,z-t*.20],[x+U*.20,z-t*.76]],modelShade(c[0],-.16),null);}
+ }else{
  modelOval(mid,len,thick,c[0],c[2],Math.max(.7,U*.026),Math.atan2(shY-legY,shX-hipX));
  modelOval([hipX+U*.14,legY],U*.44,thick*.88,c[0],c[2],.7);
  modelOval([shX-U*.13,shY],U*.41,thick*1.05,c[0],c[2],.7);
  modelOval([mid[0]-U*.18,mid[1]-thick*.38],len*.70,thick*.35,c[1],null);
+ }
  if(k==='wyvern')for(let i=0;i<5;i++)modelPoly([[hipX+U*.25+i*U*.35,legY-thick*.6],[hipX+U*.10+i*U*.35,legY-thick*1.30],[hipX+U*.48+i*U*.35,legY-thick*.68]],c[1],c[2],.55);
  if(p.arm>0&&k!=='wyvern')for(let i=0;i<3;i++){const x=mid[0]-U*.38+i*U*.36;modelPoly([[x-U*.11,mid[1]-thick*.92],[x+U*.13,mid[1]-thick*.92],[x+U*.16,mid[1]+thick*.58],[x-U*.14,mid[1]+thick*.58]],'#6f7778','#34383a',.7);}
 }
@@ -2125,8 +2171,9 @@ function detailedWeapon(k,hx,hy,a,s,charging){
  if(blade){
   const wide=k==='greatsword'?2.7:k==='thrust'?1.9:k==='knife'||k==='short'?1.05:1.65;
   modelPoly([[-4,-1.3],[1,-1.3],[1,1.3],[-4,1.3]],wood,edge,.55);modelOval([-4,0],1.2,1.35,dark,edge,.55);
-  modelPoly([[.3,-wide],[L*.81,-wide*.83],[L,0],[L*.81,wide*.83],[.3,wide]],steel,edge,.6);
+  modelPoly([[.3,-wide],[L*.81,-wide*.83],[L,0],[L*.81,wide*.83],[.3,wide]],sculpted()?modelLight([0,-wide],[0,wide],steel,light):steel,edge,.6);
   modelPoly([[1,-wide*.7],[L*.80,-wide*.58],[L,0],[2,0]],light,null);
+  if(sculpted()&&L>12)seg([[3,0],[L*.77,0]],.55,'#707d86');
   if(!['knife','short','blades','bladeside'].includes(k))modelPoly([[-1,-wide*2.2],[1,-wide*2.2],[1,wide*2.2],[-1,wide*2.2]],'#91806a',edge,.6);
  }else if(k==='chain'){
   for(let i=0;i<Math.max(5,Math.round(L/3));i++)modelOval([i*3,Math.sin(i*1.05)*2],2,1.15,i%2?dark:steel,edge,.5,i%2?.4:-.4);
@@ -2218,6 +2265,7 @@ $('go').addEventListener('click',start);
 $('articulate').addEventListener('change',render);
 $('anatomical').addEventListener('change',render);
 $('worldModels').addEventListener('change',render);
+$('sculpted').addEventListener('change',render);
 $('readability').addEventListener('change',render);
 $('physical').addEventListener('change',changed);
 $('pause').addEventListener('click',()=>{if(!running)return;paused=!paused;$('pause').textContent=paused?'Resume':'Pause';});
