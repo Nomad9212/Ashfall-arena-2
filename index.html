@@ -29,7 +29,7 @@ header p{margin:4px 0 0;color:var(--dim);font-size:15px}
 </style>
 <header class="wrap">
   <h1>The Crucible · fight simulator</h1>
-  <small style="color:var(--gold)">CURRENT BUILD · Fighting Disciplines 01</small>
+  <small style="color:var(--gold)">CURRENT BUILD · Discipline Motion 01</small>
   <p>Ashmere · Year 755. Put two fighters in, ring the bell, and let their stats fight it out.</p>
 </header>
 
@@ -94,6 +94,7 @@ canvas{display:block;width:100%;height:auto;aspect-ratio:16/10}
     <label class="tog"><input type="checkbox" id="anatomical" checked> Anatomical models</label>
     <label class="tog"><input type="checkbox" id="worldModels" checked> Detailed creatures &amp; objects</label>
     <label class="tog"><input type="checkbox" id="sculpted" checked> Sculpted shading</label>
+    <label class="tog"><input type="checkbox" id="styleMotion" checked> Discipline motion</label>
     <label class="tog"><input type="checkbox" id="readability" checked> Combat cues</label>
     <label class="tog"><input type="checkbox" id="physical" checked> Physical damage &amp; disarm</label>
     <label class="tog"><input type="checkbox" id="retrieve" checked> Seek dropped gear</label>
@@ -1692,8 +1693,38 @@ const lerpP=(a,b,t)=>{const o={};for(const k of KEYS)o[k]=a[k]+(b[k]-a[k])*t;ret
 const withP=(a,o)=>Object.assign({},a,o);
 const ease=t=>t<0?0:t>1?1:t*t*(3-2*t);
 const fam=k=>/fists|knuckles|claws|slam|nip|bite|maul|fangs|pincer|rend/.test(k)?'hand':k==='spear'?'spear':/heavy|axe|greatsword|polesword/.test(k)?'two':k==='flame'?'cast':/knife|short$/.test(k)?'knife':'blade';
+// AA-C14: individual stylized game animation signatures, not technique instruction.
+// Values affect only the displayed rig; the original simulation is untouched.
+const STYLE_MOTION={
+ boxing:{pose:{lean:.12,crouch:.08,uF:1.13,fF:-1.14,uB:1.30,fB:-1.49},idle:[8,.024,.055,.055],stride:.82,lift:1.12,cycle:.82,support:.57,sway:.95},
+ muaythai:{pose:{lean:.02,crouch:.035,uF:.94,fF:-1.33,uB:1.06,fB:-1.39},idle:[3.8,.010,.018,.020],stride:.92,lift:.84,cycle:1.04,support:.65,sway:.48},
+ kickboxing:{pose:{lean:.09,crouch:.065,uF:1.02,fF:-1.02,uB:1.23,fB:-1.31},idle:[6.2,.020,.038,.040],stride:1.04,lift:1.05,cycle:.94,support:.59,sway:.78},
+ karate:{pose:{lean:-.035,crouch:.055,tF:1.09,tB:2.08,uF:.73,fF:-.63,uB:1.5,fB:-.83},idle:[2.9,.006,.015,.015],stride:1.16,lift:.68,cycle:1.12,support:.68,sway:.32},
+ taekwondo:{pose:{lean:-.10,crouch:.045,tF:1.13,tB:2.00,uF:.91,fF:-.46,uB:1.47,fB:-.84},idle:[7.4,.027,.045,.032],stride:1.12,lift:1.26,cycle:.86,support:.53,sway:1.05},
+ wrestling:{pose:{lean:.25,crouch:.17,tF:1.17,tB:2.05,uF:.62,fF:-.35,uB:.96,fB:-.50},idle:[3.0,.012,.020,.025],stride:.76,lift:.56,cycle:.92,support:.70,sway:.52},
+ judo:{pose:{lean:.045,crouch:.045,uF:.72,fF:-.55,uB:.94,fB:-.65},idle:[2.6,.008,.018,.018],stride:.90,lift:.67,cycle:1.05,support:.67,sway:.42},
+ bjj:{pose:{lean:.18,crouch:.12,tF:1.20,tB:1.98,uF:.77,fF:-.40,uB:1.10,fB:-.66},idle:[2.8,.010,.024,.022],stride:.78,lift:.58,cycle:1.08,support:.72,sway:.45},
+ sambo:{pose:{lean:.19,crouch:.10,tF:1.14,tB:2.05,uF:.86,fF:-.68,uB:1.19,fB:-.96},idle:[4.3,.015,.028,.032],stride:1.02,lift:.80,cycle:.98,support:.64,sway:.65},
+ mma:{pose:{lean:.13,crouch:.08,uF:.98,fF:-.98,uB:1.22,fB:-1.23},idle:[5.4,.016,.036,.034],stride:1,lift:.94,cycle:.98,support:.60,sway:.74},
+ hema:{pose:{lean:.04,crouch:.05,tF:1.17,tB:2.03,uF:.70,fF:-.38,wF:-.48,uB:1.12,fB:-.63},idle:[2.3,.007,.012,.017],stride:1.13,lift:.65,cycle:1.16,support:.69,sway:.35},
+ kenjutsu:{pose:{lean:.015,crouch:.035,tF:1.24,tB:1.96,uF:.86,fF:-.66,wF:-.92,uB:1.12,fB:-.87},idle:[2.0,.005,.010,.012],stride:.94,lift:.48,cycle:1.12,support:.74,sway:.26}
+};
+function motionSignature(p){
+ if(!$('styleMotion').checked||p.d.beast)return null;
+ const v=stylePresentation(p);if(!v)return null;
+ const m=STYLE_MOTION[v.id];if(!m)return null;
+ return m;
+}
+function disciplineIdle(g,p,T,m){
+ const [hz,bob,sway,hand]=m.idle,q=T*hz+p.seed;
+ g.crouch+=Math.sin(q)*bob;g.head+=Math.sin(q*.69)*sway;
+ g.lean+=Math.cos(q*.57)*sway*.65;
+ g.uF+=Math.sin(q*.85)*hand;g.uB-=Math.sin(q*.85)*hand*.75;
+}
 function guardPose(p){
   const base={lean:.08,crouch:.03,tF:1.25,sF:1.75,tB:1.95,sB:1.8,uF:1,fF:-.4,uB:1.3,fB:-1,wF:-.6,head:0,dx:0};
+  const signature=motionSignature(p);
+  if(signature)return withP(base,{wF:0,...signature.pose});
   const style=stylePresentation(p);
   if(style){const motion=DISCIPLINES[style.id].motion,poses={bounce:{lean:.12,crouch:.07,uF:1.16,fF:-1.13,uB:1.26,fB:-1.45},upright:{lean:.03,crouch:.02,uF:.85,fF:-1.25,uB:1.05,fB:-1.35},long:{lean:-.08,crouch:.02,tF:1.16,tB:2.05,uF:.80,fF:-.70,uB:1.34,fB:-1.25},low:{lean:.21,crouch:.14,tF:1.16,tB:2.02,uF:.70,fF:-.40,uB:.95,fB:-.55},mixed:{lean:.14,crouch:.08,uF:.96,fF:-.95,uB:1.2,fB:-1.2},weapon:{lean:.04,crouch:.04,uF:.72,fF:-.55,wF:-.65,uB:1.04,fB:-.55}};return withP(base,{...poses[motion],wF:motion==='weapon'?-.65:0});}
   switch(fam(p.wk)){
@@ -1733,14 +1764,16 @@ const OVER={
 };
 function poseOf(p,T){
   let g=guardPose(p);
+  const signature=motionSignature(p);
   if(p.mv&&p.state==='idle'){
-    const w=p.walk,sw=.42;
+    const w=p.walk,sw=.42*(signature?signature.stride:1);
     g=withP(g,{tF:HALF-.1+sw*Math.sin(w),sF:HALF+.05+sw*Math.sin(w)+.15+.6*Math.max(0,Math.sin(w+1.7)),
                tB:HALF+.1-sw*Math.sin(w),sB:HALF+.05-sw*Math.sin(w)+.15+.6*Math.max(0,Math.sin(w+1.7+PI)),crouch:g.crouch*.5});
   }else{
     const b=Math.sin(T*3.2+p.seed)*.012;g.crouch+=b;g.uF+=b*2;g.uB+=b*2;
   }
-  const style=stylePresentation(p);if(style&&!p.down&&p.state==='idle'){const motion=DISCIPLINES[style.id].motion;if(motion==='bounce'){g.crouch+=Math.sin(T*8+p.seed)*.018;g.head+=Math.sin(T*5+p.seed)*.07;}else if(motion==='low'){g.lean+=Math.sin(T*3+p.seed)*.035;}}
+  const style=stylePresentation(p);if(signature&&!p.down&&p.state==='idle'){disciplineIdle(g,p,T,signature);}
+  else if(style&&!p.down&&p.state==='idle'){const motion=DISCIPLINES[style.id].motion;if(motion==='bounce'){g.crouch+=Math.sin(T*8+p.seed)*.018;g.head+=Math.sin(T*5+p.seed)*.07;}else if(motion==='low'){g.lean+=Math.sin(T*3+p.seed)*.035;}}
   let P=g;
   if(p.state==='wind'||p.state==='rec'){
     const sw=SW[p.swing]||SW.slash,Wp=withP(g,sw[0]),Sp=withP(g,sw[1]);
@@ -1774,6 +1807,7 @@ const visualPoseCache=new WeakMap();
 const animClamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
 function articulatedPose(p,T,H){
   const target=poseOf(p,T),walking=p.mv&&p.state==='idle'&&!p.down;
+  const signature=motionSignature(p);
   let v=visualPoseCache.get(p);
   if(!v){v={time:T,x:p.x,y:p.y,pose:target,gait:0,dir:1,vx:0,vy:0,phase:0,face:p.f||1,turn:1,turning:false,feet:null};visualPoseCache.set(p,v);}
   const dt=animClamp(T-v.time,0,.22),dx=p.x-v.x,dy=p.y-v.y,d=Math.hypot(dx,dy);
@@ -1791,7 +1825,7 @@ function articulatedPose(p,T,H){
       v.turn=Math.max(.38,v.turn-dt*8);
       if(v.turn<=.38001){v.face=p.f||1;v.turning=false;v.feet=null;}
     }else v.turn=Math.min(1,v.turn+dt*7);
-    if(active&&moving)v.phase+=d/(H*.58);
+    if(active&&moving)v.phase+=d/(H*.58*(signature?signature.cycle:1));
     if(!active||d>H*.6)v.feet=null;
     v.time=T;v.x=p.x;v.y=p.y;
   }
@@ -1801,18 +1835,20 @@ function articulatedPose(p,T,H){
   P.lean+=breath*.018*(1-gait)+lateral*.085*gait;P.head-=breath*.025+weight*.035;
   P.dx+=weight*.65;P.uF+=weight*.045;P.uB-=weight*.045;
   if(walking){const phase=v.phase*2*PI,quick=animClamp(Math.hypot(v.vx,v.vy)/(H*1.8));if(p.retrieving){P.lean+=.12*quick;P.uF+=Math.sin(phase)*.25*gait;P.uB-=Math.sin(phase)*.25*gait;}else if(p.mode==='back'||p.mode==='kite'){P.lean-=.085*gait;P.head+=.07*gait;}else if(p.mode==='orbit'||p.mode==='cover'){P.lean+=.045*Math.sin(phase)*gait;P.uB+=.09*gait;}else{P.lean+=.09*quick*gait;P.uF+=Math.sin(phase)*.12*gait;P.uB-=Math.sin(phase)*.12*gait;}}
-  return {P,gait,dir:v.dir,face,turn,weight,v,dt};
+  if(signature&&walking&&!p.grapple&&!p.retrieving){const q=v.phase*2*PI;P.head+=Math.sin(q)*.04*signature.sway*gait;P.lean+=Math.cos(q)*.065*signature.sway*gait;P.uF+=Math.sin(q)*.055*signature.sway*gait;P.uB-=Math.sin(q)*.055*signature.sway*gait;}
+  return {P,gait,dir:v.dir,face,turn,weight,v,dt,signature};
 }
 // Plant/support feet in world coordinates. Swing targets advance only during a step.
 // On abrupt repositioning, turns, or combat poses, abandon the anchors rather than stretch limbs.
 function plantedFeet(p,H,a){
   const {v,gait,face,turn,dt}=a,scale=face*turn;
   if(gait<.025||turn<.96||p.down){v.feet=null;return null;}
-  const result=[],speed=Math.hypot(v.vx,v.vy),stride=H*.15;
+  const signature=a.signature,support=signature?signature.support:.58,swingDuration=1-support;
+  const result=[],speed=Math.hypot(v.vx,v.vy),stride=H*.15*(signature?signature.stride:1);
   const ux=speed>H*.02?v.vx/speed:face,uy=speed>H*.02?v.vy/speed:0;
   if(!v.feet)v.feet=[null,null];
   for(let i=0;i<2;i++){
-    const q=((v.phase+i*.5)%1+1)%1,swing=q>=.58,offset=(i===0?1:-1)*H*.045;
+    const q=((v.phase+i*.5)%1+1)%1,swing=q>=support,offset=(i===0?1:-1)*H*.045;
     let foot=v.feet[i];
     const neutral=[p.x+offset*scale,p.y];
     if(!foot){foot={x:neutral[0],y:neutral[1],swing:false,fromX:neutral[0],fromY:neutral[1],toX:neutral[0],toY:neutral[1]};v.feet[i]=foot;}
@@ -1821,14 +1857,14 @@ function plantedFeet(p,H,a){
         foot.fromX=foot.x;foot.fromY=foot.y;
         foot.toX=neutral[0]+ux*stride;foot.toY=neutral[1]+uy*stride;
       }
-      if(swing){const t=ease((q-.58)/.42);foot.x=foot.fromX+(foot.toX-foot.fromX)*t;foot.y=foot.fromY+(foot.toY-foot.fromY)*t;}
+      if(swing){const t=ease((q-support)/swingDuration);foot.x=foot.fromX+(foot.toX-foot.fromX)*t;foot.y=foot.fromY+(foot.toY-foot.fromY)*t;}
       else if(foot.swing){foot.x=foot.toX;foot.y=foot.toY;}
       // Prevent unreachable foot targets after low-frame-rate jumps or collision displacement.
       const rx=foot.x-neutral[0],ry=foot.y-neutral[1],d=Math.hypot(rx,ry),max=H*.26;
       if(d>max){foot.x=neutral[0]+rx*max/d;foot.y=neutral[1]+ry*max/d;}
       foot.swing=swing;
     }
-    const lift=swing?H*.10*Math.sin(PI*(q-.58)/.42)*(1-.20*injuryLevel(p,i===0?'legF':'legB')):0;
+    const lift=swing?H*.10*(signature?signature.lift:1)*Math.sin(PI*(q-support)/swingDuration)*(1-.20*injuryLevel(p,i===0?'legF':'legB')):0;
     result.push([(foot.x-p.x)/scale,animClamp(foot.y-p.y,-H*.19,H*.12)-lift]);
   }
   return result;
@@ -2058,7 +2094,7 @@ function articulatedFighter(p){
   // legs
   const vert=(t,sn)=>L.th*Math.sin(t)+L.sh*Math.sin(sn);
   const originalHip=-Math.max(vert(P.tF,P.sF),vert(P.tB,P.sB));
-  const hipY=originalHip*(1-gait)+(-H*.425+Math.cos(motion.v.phase*4*PI)*H*.010)*gait+cue.pick*H*.12,hipX=P.dx*s;
+  const hipY=originalHip*(1-gait)+(-H*.425+Math.cos(motion.v.phase*4*PI)*H*.010*(motion.signature?motion.signature.lift:1))*gait+cue.pick*H*.12,hipX=P.dx*s;
   const hipSpan=shaped?H*.037*m.bulk:1.15*s,hipF=[hipX+hipSpan,hipY],hipB=[hipX-hipSpan,hipY];
   const localF=pt(hipF[0],hipF[1],P.tF,L.th),localB=pt(hipB[0],hipB[1],P.tB,L.th);
   const endF=pt(localF[0],localF[1],P.sF,L.sh),endB=pt(localB[0],localB[1],P.sB,L.sh);
@@ -2345,6 +2381,7 @@ $('articulate').addEventListener('change',render);
 $('anatomical').addEventListener('change',render);
 $('worldModels').addEventListener('change',render);
 $('sculpted').addEventListener('change',render);
+$('styleMotion').addEventListener('change',render);
 $('readability').addEventListener('change',render);
 $('physical').addEventListener('change',changed);
 $('pause').addEventListener('click',()=>{if(!running)return;paused=!paused;$('pause').textContent=paused?'Resume':'Pause';});
