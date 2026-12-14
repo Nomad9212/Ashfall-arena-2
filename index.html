@@ -29,7 +29,7 @@ header p{margin:4px 0 0;color:var(--dim);font-size:15px}
 </style>
 <header class="wrap">
   <h1>The Crucible · fight simulator</h1>
-  <small style="color:var(--gold)">CURRENT BUILD · Physical Interactions 01</small>
+  <small style="color:var(--gold)">CURRENT BUILD · Advanced Physical Animation 01</small>
   <p>Ashmere · Year 755. Put two fighters in, ring the bell, and let their stats fight it out.</p>
 </header>
 
@@ -113,6 +113,7 @@ canvas{display:block;width:100%;height:auto;aspect-ratio:16/10}
     <select id="ground" aria-label="Ground"><option value="arena">Ground: arena, open sand</option><option value="ruin">Ground: arena, the Ruin</option><option value="field">Ground: field, forest</option></select>
     <label class="tog"><input type="checkbox" id="learnOn" checked> Fighters learn</label>
     <label class="tog"><input type="checkbox" id="articulate" checked> Enhanced animation</label>
+    <label class="tog"><input type="checkbox" id="physicalMotion" checked> Advanced physical animation</label>
     <label class="tog"><input type="checkbox" id="anatomical" checked> Anatomical models</label>
     <label class="tog"><input type="checkbox" id="worldModels" checked> Detailed creatures &amp; objects</label>
     <label class="tog"><input type="checkbox" id="sculpted" checked> Sculpted shading</label>
@@ -2385,7 +2386,7 @@ function walkFoot(w,phase,dir,H){
   return q<.5?[dir*span*(1-4*q),0]:[dir*span*(-1+2*ease((q-.5)*2)),-H*.105*Math.sin(PI*(q-.5)*2)];
 }
 function jointMark(x,y,r,c){ctx.fillStyle=c;ctx.beginPath();ctx.arc(x,y,r,0,2*PI);ctx.fill();}
-function fighter(p){if($('articulate').checked)return articulatedFighter(p);return originalFighter(p);}
+function fighter(p){if($('articulate').checked||physicalPoseActive(p,match.time+(match.post||0)))return articulatedFighter(p);return originalFighter(p);}
 function originalFighter(p){
   const T=match.time+(match.post||0);
   if(p.fled)return;
@@ -2627,6 +2628,58 @@ function modelHead(m,hd,ha,r,flash){
   ctx.restore();
 }
 
+/* AA-C23: render-only paired choreography and floor-contact keyframes.
+   The clock and outcomes are owned by the existing engine. */
+function physicalMotionOn(p){return $('physicalMotion').checked&&!p.d.beast;}
+function physicalPoseActive(p,T){return physicalMotionOn(p)&&(p.down||p.grapple&&!p.grapple.done&&!match.over||T<(p.groundUntil||0)||p.upAt&&T-p.upAt<.9);}
+const PHYSICAL_CLIPS={
+ tuck:{lean:.22,head:.20,tF:.64,sF:2.26,tB:1.62,sB:2.25,uF:.78,fF:1.31,uB:1.75,fB:2.08,dx:0},
+ sprawl:{lean:-.14,head:-.26,tF:1.14,sF:1.60,tB:2.05,sB:1.83,uF:2.1,fF:2.53,uB:2.64,fB:2.75,dx:0},
+ brace:{lean:.32,head:.14,tF:.68,sF:2.07,tB:1.70,sB:2.41,uF:1.21,fF:1.50,uB:1.81,fB:1.16,dx:0},
+ kneel:{lean:.22,head:.10,tF:.85,sF:1.64,tB:1.08,sB:2.73,uF:1.04,fF:.41,uB:1.58,fB:1.14,dx:0},
+ rise:{lean:.16,head:.02,tF:1.04,sF:1.85,tB:1.94,sB:1.96,uF:1.09,fF:-.40,uB:1.41,fB:-.45,dx:0}
+};
+function physicalFrame(p,P,T){
+ if(!physicalPoseActive(p,T))return null;
+ const g=p.grapple,seed=Math.floor(Math.abs((p.seed||0)*1000)),variant=seed%3;
+ const base={...P},clip=(k)=>withP(base,PHYSICAL_CLIPS[k]);
+ const keyframe=(keys,q)=>{
+  q=animClamp(q);
+  let i=1;while(i<keys.length-1&&q>keys[i][0])i++;
+  const a=keys[i-1],b=keys[i],s=ease((q-a[0])/Math.max(.001,b[0]-a[0]));
+  return {pose:lerpP(a[1],b[1],s),rotation:a[2]+(b[2]-a[2])*s,fall:a[3]+(b[3]-a[3])*s};
+ };
+ if(p.down){
+  const angle=[-1.48,1.38,-1.57][variant];
+  return keyframe([[0,base,0,0],[.35,clip('tuck'),angle*.46,.48],[.78,clip('sprawl'),angle,1],[1,clip('sprawl'),angle,1]],(T-p.downAt)/.76);
+ }
+ if(g&&!g.done&&!match.over){
+  const role=g.a===p?1:-1,phase=T-(g.phase==='ground'?g.phaseAt:g.at);
+  const sway=Math.sin(phase*6.5),pulse=Math.cos(phase*6.5);
+  if(g.phase==='ground'){
+   const entry=ease(phase/.36),rock=sway*.16*role;
+   const pose=withP(base,{...PHYSICAL_CLIPS.tuck,lean:.12+rock,head:.12*pulse*role,tF:.76+rock,sF:2.12-rock,uF:1.1+rock,fF:1.7-rock,uB:1.9-rock,fB:2.2+rock});
+   return {pose:lerpP(base,pose,entry),rotation:entry*(-1.32+rock),fall:entry};
+  }
+  const entry=ease(phase/.22),o=withP(base,{lean:.18+role*sway*.14,head:-role*sway*.10,tF:1.05+role*pulse*.11,sF:1.86,tB:1.92-role*pulse*.09,sB:1.69,uF:.18,fF:-.12,uB:.35,fB:-.35});
+  return {pose:lerpP(base,o,entry),rotation:0,fall:0};
+ }
+ const returning=Number.isFinite(p.groundAt)&&T<(p.groundUntil||0);
+ const q=returning?(T-p.groundAt)/Math.max(.01,p.groundUntil-p.groundAt):(T-p.upAt)/.9;
+ const angle=[-1.35,1.24,-1.49][variant];
+ const tuck=clip('tuck'),sprawl=clip('sprawl'),brace=clip('brace'),kneel=clip('kneel'),rise=clip('rise');
+ return keyframe([[0,base,0,0],[.22,tuck,angle*.65,.65],[.42,sprawl,angle,1],[.59,brace,angle*.72,.83],[.79,kneel,angle*.12,.28],[.94,rise,0,0],[1,base,0,0]],q);
+}
+function pairedVisualHands(p,T,H,face,lift,recoil,shF,shB,L){
+ const g=p.grapple,other=g.a===p?g.b:g.a,role=g.a===p?1:-1;
+ const t=T-g.at,sharedH=(visualHeight(g.a)+visualHeight(g.b))*.5;
+ const mx=(p.x+other.x)*.5+Math.sin(t*6.5)*sharedH*.035;
+ const my=(p.y+other.y)*.5-sharedH*(g.armed?.66:.59)+Math.cos(t*6.5)*sharedH*.035;
+ const tx=(mx-p.x-recoil*H*.035)/face,ty=my-p.y+lift;
+ const separation=sharedH*.035;
+ const a=ik(...shF,tx,ty+role*separation,L.ua,L.fa),b=ik(...shB,tx-role*separation*.6,ty-role*separation,L.ua,L.fa);
+ return {elF:a[0],haF:a[1],elB:b[0],haB:b[1]};
+}
 function articulatedFighter(p){
   const T=match.time+(match.post||0);
   if(p.fled)return;
@@ -2646,7 +2699,9 @@ function articulatedFighter(p){
   const hq=(T-(p.hopAt||-9))/(p.hopDur||.3),lift=hq>=0&&hq<1&&!p.down?Math.sin(Math.PI*hq)*H*.24:0;
   ctx.save();if(p.hidT>.8&&!p.down)ctx.globalAlpha=.5;ctx.translate(p.x+cue.recoil*H*.035,p.y-lift);ctx.scale(face*turn,1);
   let fall=0,rotation=0;
-  if(p.down){fall=ease((T-p.downAt)/.68);rotation=-fall*1.48;const limp={lean:-.08,head:-.3,tF:1.05,sF:1.85,tB:1.85,sB:1.38,uF:2.4,fF:2.6,uB:2.8,fB:3};Object.assign(P,lerpP(P,withP(P,limp),fall));}
+  const physicalFrameNow=physicalFrame(p,P,T);
+  if(physicalFrameNow){fall=physicalFrameNow.fall;rotation=physicalFrameNow.rotation;Object.assign(P,physicalFrameNow.pose);}
+  else if(p.down){fall=ease((T-p.downAt)/.68);rotation=-fall*1.48;const limp={lean:-.08,head:-.3,tF:1.05,sF:1.85,tB:1.85,sB:1.38,uF:2.4,fF:2.6,uB:2.8,fB:3};Object.assign(P,lerpP(P,withP(P,limp),fall));}
   else if(linked&&p.grapple.phase==='ground'){fall=ease((T-p.grapple.phaseAt)/.36);rotation=-fall*(1.28+.10*Math.sin(T*5+p.seed));Object.assign(P,lerpP(P,withP(P,{lean:.08,uF:1.1,fF:1.7,uB:1.9,fB:2.2,tF:.85,sF:2.1,tB:1.8,sB:1.5}),fall));}
   else if(p.groundAt!==undefined&&T<p.groundUntil){const q=(T-p.groundAt)/Math.max(.01,p.groundUntil-p.groundAt);fall=q<.28?ease(q/.28):q<.66?1:1-ease((q-.66)/.34);rotation=-fall*1.35;Object.assign(P,lerpP(P,withP(P,{lean:-.12,uF:1.7,fF:2.0,uB:2.1,fB:2.3,tF:1.0,sF:2.0,tB:1.95,sB:1.5}),fall));}
   else if(p.upAt&&T-p.upAt<.9){const q=T-p.upAt;fall=q<.35?ease(q/.35):1-ease((q-.35)/.55);rotation=-fall*1.1;}
@@ -2686,11 +2741,12 @@ function articulatedFighter(p){
       const r=ik(shB[0],shB[1],haF[0]-Math.cos(wAng)*back,haF[1]-Math.sin(wAng)*back,L.ua,L.fa);elB=r[0];haB=r[1];
     }
   }
-  if(linked&&p.grapple.phase!=='ground'){const other=p.grapple.a===p?p.grapple.b:p.grapple.a,midx=(p.x+other.x)*.5,midy=(p.y+other.y)*.5-H*.63;
+  if(linked&&p.grapple.phase!=='ground'&&physicalMotionOn(p)){const r=pairedVisualHands(p,T,H,face,lift,cue.recoil,shF,shB,L);elF=r.elF;haF=r.haF;elB=r.elB;haB=r.haB;}
+  else if(linked&&p.grapple.phase!=='ground'){const other=p.grapple.a===p?p.grapple.b:p.grapple.a,midx=(p.x+other.x)*.5,midy=(p.y+other.y)*.5-H*.63;
     const tx=(midx-p.x-cue.recoil*H*.035)/face,ty=midy-p.y+lift;
     const a=ik(shF[0],shF[1],tx,ty,L.ua,L.fa),b=ik(shB[0],shB[1],tx-face*H*.025,ty+H*.055,L.ua,L.fa);elF=a[0];haF=a[1];elB=b[0];haB=b[1];}
   // Keep the falling silhouette above the visual floor rather than pivoting through it.
-  if(fall>0){const points=[hipF,hipB,kneeF,kneeB,footF,footB,toeF,toeB,waist,ch,nk,elF,elB,haF,haB];const ry=q=>q[0]*Math.sin(rotation)+q[1]*Math.cos(rotation);const bottom=Math.max(...points.map(q=>ry(q)+lw*.5),ry(hd)+L.hr);ctx.translate(-fall*H*.12,-bottom*fall);ctx.rotate(rotation);}
+  if(fall>0){const points=[hipF,hipB,kneeF,kneeB,footF,footB,toeF,toeB,waist,ch,nk,elF,elB,haF,haB];const ry=q=>q[0]*Math.sin(rotation)+q[1]*Math.cos(rotation);const bottom=Math.max(...points.map(q=>ry(q)+lw*.5),ry(hd)+L.hr);ctx.translate(-fall*H*.12,physicalFrameNow?-bottom:-bottom*fall);ctx.rotate(rotation);}
   const dark='rgba(0,0,0,.35)';
   // back leg + back arm (behind)
   if(shaped){modelLimb(m,hipB,kneeB,footB,'leg',true);modelBoot(m,footB,toeB,true);if(!twoHand){modelShoulder(m,shB,true);modelLimb(m,shB,elB,haB,'arm',true);}}
@@ -2966,6 +3022,7 @@ $('arcadeImpact').addEventListener('change',()=>{if(!$('arcadeImpact').checked)a
 $('assetTextures').addEventListener('change',()=>{size();render();refreshAssetStatus();});
 
 $('articulate').addEventListener('change',render);
+$('physicalMotion').addEventListener('change',render);
 $('anatomical').addEventListener('change',render);
 $('worldModels').addEventListener('change',render);
 $('sculpted').addEventListener('change',render);
