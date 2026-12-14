@@ -29,7 +29,7 @@ header p{margin:4px 0 0;color:var(--dim);font-size:15px}
 </style>
 <header class="wrap">
   <h1>The Crucible · fight simulator</h1>
-  <small style="color:var(--gold)">CURRENT BUILD · Dramatic Combat 01</small>
+  <small style="color:var(--gold)">CURRENT BUILD · Physical Interactions 01</small>
   <p>Ashmere · Year 755. Put two fighters in, ring the bell, and let their stats fight it out.</p>
 </header>
 
@@ -121,6 +121,7 @@ canvas{display:block;width:100%;height:auto;aspect-ratio:16/10}
     <label class="tog"><input type="checkbox" id="retrieve" checked> Seek dropped gear</label>
     <label class="tog"><input type="checkbox" id="grapple" checked> Grappling</label>
     <label class="tog"><input type="checkbox" id="dramatic" checked> Dynamic fight rhythm</label>
+    <label class="tog"><input type="checkbox" id="interactions" checked> Physical interactions</label>
     <select id="mtype" aria-label="Match type"><option value="filed">Match: gear as filed</option><option value="nomagic">Match: as equipped, no guns or magic</option><option value="condemned">Match: Condemned Slot</option><option value="bare">Match: bare hands</option></select>
   </div>
   <p id="rule" style="color:var(--dim);font-size:14px;margin:-4px 0 12px"></p>
@@ -705,7 +706,7 @@ function newMatch(dA,dB,opt,hooks){
   const n=Math.max(1,Math.min(30,opt.count|0||1));
   const fs=[mk(dA,0,opt)];
   for(let i=0;i<n;i++){const o=i===0?opt:Object.assign({},opt,{car:[opt.car&&opt.car[0],null]});const f=mk(dB,1,o);f.idx=i;if(n>1)f.nm=`${dB.name} ${i+1}`;fs.push(f);}
-  const m={time:0,over:false,winner:null,draw:false,map,f:fs,n,physical:!!opt.physical,retrieve:!!opt.retrieve,grappling:!!opt.grappling,drama:!!opt.drama&&n===1,rhythm:{side:null,streak:0,at:-99,sequence:0},grapples:[],dropped:[],
+  const m={time:0,over:false,winner:null,draw:false,map,f:fs,n,physical:!!opt.physical,retrieve:!!opt.retrieve,grappling:!!opt.grappling,drama:!!opt.drama&&n===1,interactions:!!opt.interactions&&n===1,rhythm:{side:null,streak:0,at:-99,sequence:0},grapples:[],dropped:[],
     log:(hooks&&hooks.log)||(()=>{}),fx:(hooks&&hooks.fx)||(()=>{})};
   m.f[0].x=map.sp[0][0];m.f[0].y=map.sp[0][1];
   m.f.slice(1).forEach((f,i)=>{const ring=Math.floor((i+1)/7),k=i===0?0:i,a=k*2.4,r=i===0?0:22+ring*22+(i%3)*6;f.x=map.sp[1][0]+Math.cos(a)*r+(map.kind==='field'?20:0)*Math.sign(Math.cos(a));f.y=map.sp[1][1]+Math.sin(a)*r*.6;MAP=map;keepIn(f);});
@@ -722,14 +723,15 @@ function newMatch(dA,dB,opt,hooks){
 
 /* AA-C09: abstract paired fighting-game state, not a physical fighting model. */
 function canGrapple(f,m){
-  return !f.d.beast&&!f.down&&!f.fleeing&&!f.grapple&&!f.retrieving&&f.state==='idle'&&f.stun<=0&&f.st>12&&m.time>=(f.grappleReady||0)&&m.time>=(f.groundUntil||0)&&['fists','knuckles'].includes(f.wk);
+  return !f.d.beast&&!f.down&&!f.fleeing&&!f.grapple&&!f.retrieving&&f.state==='idle'&&f.stun<=0&&f.st>12&&m.time>=(f.grappleReady||0)&&m.time>=(f.groundUntil||0)&&(['fists','knuckles'].includes(f.wk)||(m.interactions&&m.physical&&W[f.wk]&&W[f.wk].len>0&&!W[f.wk].nat));
 }
 function startGrapple(a,b,m){
   if(!m.grappling||m.over||a.side===b.side||!canGrapple(a,m)||!canGrapple(b,m)||Math.hypot(a.x-b.x,a.y-b.y)>38*(a.sz+b.sz)*.5)return false;
   const g={a,b,at:m.time,duration:1.15+Math.random()*.55};
+  if(m.interactions){g.phase='struggle';g.armed=!!(W[a.wk].len||W[b.wk].len);g.duration+=.55;g.phaseAt=m.time;}
   a.grapple=b.grapple=g;m.grapples.push(g);
   for(const p of [a,b]){p.state='idle';p.mv=false;p.holdT=null;p.backT=0;p.act=null;p.sp=false;p.kx=0;p.st=Math.max(0,p.st-6);}
-  m.log(a.nm+' and '+b.nm+' lock into a clinch.',-1,true);return true;
+  m.log(a.nm+' and '+b.nm+(g.armed?' lock into a weapon struggle.':' lock into a clinch.'),-1,true);if(m.interactions)m.fx('condition',a,0,null,{text:g.armed?'WEAPON STRUGGLE':'CLINCH'});return true;
 }
 function releaseGrapple(g,m,reason){
   if(!g||g.done)return;
@@ -747,11 +749,23 @@ function updateGrapples(m,dt){
     a.x+=dx/d*shift;a.y+=dy/d*shift;b.x-=dx/d*shift;b.y-=dy/d*shift;
     a.f=dx>=0?1:-1;b.f=-a.f;keepIn(a);keepIn(b);
     a.st=Math.max(0,a.st-dt*4);b.st=Math.max(0,b.st-dt*4);
+    if(m.interactions&&g.phase==='ground'){
+      if(m.time-g.phaseAt<g.groundDuration)continue;
+      releaseGrapple(g,m,'resolved');
+      for(const p of [a,b]){p.groundAt=m.time-.45;p.groundUntil=m.time+.55;p.st=Math.max(0,p.st-4);p.cd=Math.max(p.cd,.55);}
+      m.log(a.nm+' and '+b.nm+' scramble apart and regain their feet.',-1,true);m.fx('condition',a,0,null,{text:'SCRAMBLE'});continue;
+    }
     if(m.time-g.at<g.duration)continue;
+    if(m.interactions&&g.phase==='struggle'){
+      const r=Math.random();
+      if(!g.armed&&r<.40){g.phase='ground';g.phaseAt=m.time;g.groundDuration=1.05+Math.random()*.55;m.log(a.nm+' and '+b.nm+' tumble into a ground struggle.',-1,true);m.fx('condition',a,0,null,{text:'GROUND STRUGGLE'});continue;}
+      if(g.armed&&m.physical&&r<.28){const candidates=[a,b].filter(p=>W[p.wk].len&&!W[p.wk].nat);const p=candidates[Math.floor(Math.random()*candidates.length)];releaseGrapple(g,m,'resolved');if(p&&dropHeld(p,m)){m.log('The weapon comes loose as the pair break apart.',-1,true);}else m.log('The weapon struggle breaks apart.',-1);continue;}
+    }
     releaseGrapple(g,m,'resolved');
     const r=Math.random(),winner=Math.random()<.5?a:b,loser=winner===a?b:a;
     if(r<.34){
-      loser.groundAt=m.time;loser.groundUntil=m.time+1.05;loser.st=Math.max(0,loser.st-8);
+      loser.groundAt=m.time;loser.groundUntil=m.time+(m.interactions?1.40:1.05);loser.st=Math.max(0,loser.st-8);
+      if(m.interactions){loser.cd=Math.max(loser.cd,.6);winner.poseK='shove';winner.poseAt=m.time;}
       m.log(winner.nm+' wins the exchange; '+loser.nm+' goes down, temporarily.',winner.side,true);
       m.fx('condition',loser,0,null,{text:'KNOCKDOWN'});
     }else if(r<.70){
@@ -761,6 +775,19 @@ function updateGrapples(m,dt){
   }
   m.grapples=m.grapples.filter(g=>!g.done);
 }
+/* AA-C22: abstract avatar collisions and temporary falls; no additional HP damage. */
+function bumpInteraction(a,b,m,d,minD){
+ if(!m.interactions||m.over||a.side===b.side||a.down||b.down||a.d.beast||b.d.beast||a.grapple||b.grapple||a.retrieving||b.retrieving||a.state!=='idle'||b.state!=='idle'||!a.mv||!b.mv||d>=minD*.94||m.time<(a.bumpReady||0)||m.time<(b.bumpReady||0)||m.time<(a.groundUntil||0)||m.time<(b.groundUntil||0))return;
+ a.bumpReady=b.bumpReady=m.time+4;
+ for(const p of [a,b]){p.st=Math.max(0,p.st-3);p.stun=Math.max(p.stun,.18);p.poseK='shove';p.poseAt=m.time;}
+ m.log(a.nm+' and '+b.nm+' collide and recoil.',-1,true);m.fx('condition',a,0,null,{text:'COLLISION'});
+}
+function impactFall(p,m,dmg,crit){
+ if(!m.interactions||!m.physical||m.over||p.down||p.d.beast||p.grapple||p.tr?.includes('construct')||m.time<(p.fallReady||0)||m.time<(p.groundUntil||0)||!crit||dmg<p.max*.08)return;
+ if(Math.random()>=.28)return;
+ p.fallReady=m.time+5;p.groundAt=m.time;p.groundUntil=m.time+1.25;p.state='idle';p.t=0;p.act=null;p.sp=false;p.holdT=null;p.kx=0;p.stun=0;p.cd=Math.max(p.cd,.55);p.st=Math.max(0,p.st-5);p.mv=false;
+ m.log(p.nm+' loses balance and hits the floor.',p.side,true);m.fx('condition',p,0,null,{text:'KNOCKDOWN'});
+}
 function step(m,dt){
   if(m.over)return;
   MAP=m.map;
@@ -769,7 +796,7 @@ function step(m,dt){
   const alive=m.f.filter(f=>!f.down);
   for(const f of alive){
     if(m.over)break;
-    if(m.grappling&&(f.grapple||m.time<(f.groundUntil||0))){f.mv=false;continue;}
+    if((m.grappling||m.interactions)&&(f.grapple||m.time<(f.groundUntil||0))){f.mv=false;continue;}
     const engaged=f.tgt&&!f.tgt.down&&!f.tgt.fleeing&&Math.hypot(f.tgt.x-f.x,f.tgt.y-f.y)<=reachOf(f,f.wk)*1.8;
     if(!f.tgt||f.tgt.down||(!engaged&&m.time-(f.tgtAt||-9)>1.2)){
       let best=null,bd=1e9;for(const e of alive)if(e.side!==f.side&&!e.down){const dd=Math.hypot(e.x-f.x,e.y-f.y)*(.6+.4*e.hp/e.max)*(e.fleeing?2.5:1)*(e===f.tgt?.8:1);if(dd<bd){bd=dd;best=e;}}
@@ -779,6 +806,7 @@ function step(m,dt){
   }
   for(let i=0;i<alive.length;i++)for(let j=i+1;j<alive.length;j++){
     const a=alive[i],b=alive[j],dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy)||1,minD=(m.grappling&&a.grapple&&a.grapple===b.grapple?10:a.side===b.side?11:14)*(a.sz+b.sz);
+    if(m.interactions)bumpInteraction(a,b,m,d,minD);
     if(d<minD){const p=(minD-d)/2;a.x-=dx/d*p;a.y-=dy/d*p;b.x+=dx/d*p;b.y+=dy/d*p;keepIn(a);keepIn(b);}
   }
   if(!m.over&&m.time>=(m.limit||240)&&!m.ot){
@@ -1187,6 +1215,7 @@ function resolve(me,op,m,isCounter){
   m.log(line,me.side,r.crit||sp||!!act);
   if(land(me,op,m,r.dmg))return;
   physicalImpact(me,op,m,r,act);
+  if(!ranged)impactFall(op,m,r.dmg,r.crit);
   if(!ranged&&m.n>1&&(/heavy|axe|greatsword|polesword|spear|chain|rend|slam|pincer/.test(me.wk)||(act&&/cleave|whirl|cyclone|sweep|fend|overpower|ground|lacerate|spin/i.test(act.n)))){
     const rr=reachOf(me,me.wk)+8;
     for(const e of m.f){if(e===op||e.side===me.side||e.down)continue;const ex=e.x-me.x,ey=e.y-me.y,ed=Math.hypot(ex,ey);
@@ -1633,7 +1662,7 @@ function drawCombatCue(p){
   if(pick>0)cueLabel('RECOVERED',x,y-H-43,'#a4ebaf',Math.min(1,pick*3),13);
   if(inj>0&&c.injury)cueLabel(c.injury.text,x,y-H-59,'#ffd19a',Math.min(1,inj*3),11);
   if(!p.down&&match.time<(p.groundUntil||0))cueLabel('GETTING UP',x,y+18,'#f7ce78',.9,11);
-  else if(p.grapple&&!p.grapple.done&&!match.over)cueLabel('CLINCH',x,y+18,'#f7ce78',.95,11);
+  else if(p.grapple&&!p.grapple.done&&!match.over)cueLabel(p.grapple.phase==='ground'?'GROUND STRUGGLE':p.grapple.armed?'WEAPON STRUGGLE':'CLINCH',x,y+18,'#f7ce78',.95,11);
   else if(!p.down&&p.stun>.12)cueLabel('STAGGERED',x,y+18,'#f7ce78',.9,11);
   else if(!p.down&&p.retrieving&&!p.retrieving.picked)cueLabel('RETRIEVING '+W[p.retrieving.wk].n.toUpperCase(),x,y+18,'#a4ebaf',.95,11);
   ctx.restore();
@@ -2097,6 +2126,7 @@ function expandedStrikePose(p,g,T){
  return q<.42?lerpP(hit,follow,ease(q/.42)):lerpP(follow,g,ease((q-.42)/.58));
 }
 const OVER={
+  shove:{lean:-.24,head:-.16,uF:.88,fF:-.20,uB:1.34,fB:-.55},
   hurt:{lean:-.42,head:-.5,uF:1.6,fF:1,uB:1.8,fB:1.2,dx:-4},
   hop:{tF:.95,sF:2.35,tB:1.55,sB:2.6,lean:-.28,uF:1.35,fF:-.55,uB:1.5,fB:-.8,head:-.15},
   stagger:{lean:-.15,crouch:.12,uF:1.45,fF:1.35,uB:1.6,fB:1.45,head:.35},
@@ -2181,7 +2211,7 @@ function poseOf(p,T){
   if(match.over&&match.winner===p)blend(OVER.victory,1);
   // crouch bends knees
   const c=P.crouch;P.tF-=c*2.2;P.sF+=c*2.2;P.tB-=c*1.6;P.sB+=c*2.6;
-  if(p.grapple&&!p.grapple.done&&!p.down&&!match.over){const q=Math.sin((T-p.grapple.at)*9+p.seed)*.07;P=lerpP(P,withP(P,{lean:.18+q,crouch:.10,tF:1.05,sF:1.86,tB:1.92,sB:1.69,uF:.18,fF:-.12,uB:.35,fB:-.35,head:.06}),.94);}
+  if(p.grapple&&!p.grapple.done&&!p.down&&!match.over){const q=Math.sin((T-p.grapple.at)*9+p.seed)*.07;P=lerpP(P,withP(P,{lean:.18+q,crouch:.10,tF:1.05,sF:1.86,tB:1.92,sB:1.69,uF:.18,fF:-.12,uB:.35,fB:-.35,head:.06}),.94);if(p.grapple.phase==='ground'){P.lean+=.16*Math.sin(T*6+p.seed);P.head+=.10*Math.cos(T*5+p.seed);}else if(p.grapple.phase==='struggle'){P.lean+=q*1.6;P.head-=q*.7;}}
   if(p.condition&&!p.down){const c=p.condition;P.lean+=.025*c.torso;P.head+=.07*c.head;P.uF+=.12*c.armF;P.fF+=(1.05-P.fF)*c.armF*.24;P.uB+=.12*c.armB;P.fB+=(1.05-P.fB)*c.armB*.24;P.tF-=.045*c.legF;P.tB-=.045*c.legB;}
   return P;
 }
@@ -2372,6 +2402,8 @@ function originalFighter(p){
   const hq=(T-(p.hopAt||-9))/(p.hopDur||.3),lift=hq>=0&&hq<1&&!p.down?Math.sin(Math.PI*hq)*H*.24:0;
   ctx.save();if(p.hidT>.8&&!p.down)ctx.globalAlpha=.5;ctx.translate(p.x,p.y-lift);ctx.scale(p.f,1);
   if(p.down){const a=ease((T-p.downAt)/.45);ctx.translate(-a*H*.12,0);ctx.rotate(-a*1.5);P.lean=-.1*a;P.uF=2.4;P.fF=2.6;P.uB=2.8;P.fB=3;P.head=-.3;}
+  else if(p.grapple?.phase==='ground'){ctx.rotate(-ease((T-p.grapple.phaseAt)/.36)*1.25);}
+  else if(p.groundAt!==undefined&&T<p.groundUntil){const q=(T-p.groundAt)/Math.max(.01,p.groundUntil-p.groundAt);ctx.rotate(-(q<.28?ease(q/.28):q<.66?1:1-ease((q-.66)/.34))*1.30);}
   else if(p.upAt&&T-p.upAt<.9){const k=T-p.upAt<.35?ease((T-p.upAt)/.35):1-ease((T-p.upAt-.35)/.55);ctx.rotate(-k*1.1);}
   ctx.lineCap='round';ctx.lineJoin='round';
   // legs
@@ -2615,6 +2647,7 @@ function articulatedFighter(p){
   ctx.save();if(p.hidT>.8&&!p.down)ctx.globalAlpha=.5;ctx.translate(p.x+cue.recoil*H*.035,p.y-lift);ctx.scale(face*turn,1);
   let fall=0,rotation=0;
   if(p.down){fall=ease((T-p.downAt)/.68);rotation=-fall*1.48;const limp={lean:-.08,head:-.3,tF:1.05,sF:1.85,tB:1.85,sB:1.38,uF:2.4,fF:2.6,uB:2.8,fB:3};Object.assign(P,lerpP(P,withP(P,limp),fall));}
+  else if(linked&&p.grapple.phase==='ground'){fall=ease((T-p.grapple.phaseAt)/.36);rotation=-fall*(1.28+.10*Math.sin(T*5+p.seed));Object.assign(P,lerpP(P,withP(P,{lean:.08,uF:1.1,fF:1.7,uB:1.9,fB:2.2,tF:.85,sF:2.1,tB:1.8,sB:1.5}),fall));}
   else if(p.groundAt!==undefined&&T<p.groundUntil){const q=(T-p.groundAt)/Math.max(.01,p.groundUntil-p.groundAt);fall=q<.28?ease(q/.28):q<.66?1:1-ease((q-.66)/.34);rotation=-fall*1.35;Object.assign(P,lerpP(P,withP(P,{lean:-.12,uF:1.7,fF:2.0,uB:2.1,fB:2.3,tF:1.0,sF:2.0,tB:1.95,sB:1.5}),fall));}
   else if(p.upAt&&T-p.upAt<.9){const q=T-p.upAt;fall=q<.35?ease(q/.35):1-ease((q-.35)/.55);rotation=-fall*1.1;}
 
@@ -2653,7 +2686,7 @@ function articulatedFighter(p){
       const r=ik(shB[0],shB[1],haF[0]-Math.cos(wAng)*back,haF[1]-Math.sin(wAng)*back,L.ua,L.fa);elB=r[0];haB=r[1];
     }
   }
-  if(linked){const other=p.grapple.a===p?p.grapple.b:p.grapple.a,midx=(p.x+other.x)*.5,midy=(p.y+other.y)*.5-H*.63;
+  if(linked&&p.grapple.phase!=='ground'){const other=p.grapple.a===p?p.grapple.b:p.grapple.a,midx=(p.x+other.x)*.5,midy=(p.y+other.y)*.5-H*.63;
     const tx=(midx-p.x-cue.recoil*H*.035)/face,ty=midy-p.y+lift;
     const a=ik(shF[0],shF[1],tx,ty,L.ua,L.fa),b=ik(shB[0],shB[1],tx-face*H*.025,ty+H*.055,L.ua,L.fa);elF=a[0];haF=a[1];elB=b[0];haB=b[1];}
   // Keep the falling silhouette above the visual floor rather than pivoting through it.
@@ -2916,7 +2949,7 @@ let careers={};try{careers=JSON.parse(localStorage.getItem(CKEY)||'{}')||{};}cat
 const saveCar=()=>{try{localStorage.setItem(CKEY,JSON.stringify(careers));}catch(e){}};
 const carOf=id=>careers[id]||(careers[id]=newCareer());
 let CURMAP=genMap('arena');
-const opts=()=>{const a=$('selR').value,b=$('selB').value;const fa=byId(a),fb=byId(b);return {physical:$('physical').checked,retrieve:$('retrieve').checked,grappling:$('grapple').checked,drama:$('dramatic').checked,disciplines:readDisciplines(),weapons:readWeapons(),inB:$('barrier').checked,type:$('mtype').value,cls:[$('clsR').value,$('clsB').value],ground:$('ground').value,count:Math.max(1,Math.min(30,+$('cntB').value||1)),ids:[a,b],car:[fa&&fa.beast?null:carOf(a),fb&&fb.beast?null:carOf(b)]};};
+const opts=()=>{const a=$('selR').value,b=$('selB').value;const fa=byId(a),fb=byId(b);return {physical:$('physical').checked,retrieve:$('retrieve').checked,grappling:$('grapple').checked,drama:$('dramatic').checked,interactions:$('interactions').checked,disciplines:readDisciplines(),weapons:readWeapons(),inB:$('barrier').checked,type:$('mtype').value,cls:[$('clsR').value,$('clsB').value],ground:$('ground').value,count:Math.max(1,Math.min(30,+$('cntB').value||1)),ids:[a,b],car:[fa&&fa.beast?null:carOf(a),fb&&fb.beast?null:carOf(b)]};};
 const freshMap=()=>{CURMAP=genMap($('ground').value);MAP=CURMAP;size();};
 const clsVal=(sel,f)=>$(sel).value==='@built'?f.cls:$(sel).value;
 $('go').addEventListener('click',start);
@@ -2976,7 +3009,7 @@ for(const side of ['R','B']){
   $('sel'+side).addEventListener('change',()=>{syncCorner(side);changed();});
 }$('clsR').addEventListener('change',changed);$('clsB').addEventListener('change',changed);$('cntB').addEventListener('change',changed);$('barrier').addEventListener('change',changed);$('mtype').addEventListener('change',()=>{for(const side of ['R','B']){syncWeapons(side);syncDiscipline(side);}changed();});
 for(const side of ['R','B']){for(const id of ['weapon'+side,'backup'+side])$(id).addEventListener('change',()=>{syncWeapons(side);syncDiscipline(side);changed();});for(const id of ['discipline'+side,'secondary'+side,'skill'+side,'skill2'+side])$(id).addEventListener('change',()=>{syncDiscipline(side);changed();});}
-$('retrieve').addEventListener('change',changed);$('grapple').addEventListener('change',changed);$('dramatic').addEventListener('change',changed);$('ground').addEventListener('change',()=>{freshMap();changed();});
+$('retrieve').addEventListener('change',changed);$('grapple').addEventListener('change',changed);$('dramatic').addEventListener('change',changed);$('interactions').addEventListener('change',changed);$('ground').addEventListener('change',()=>{freshMap();changed();});
 $('trainBtn').addEventListener('click',()=>{
   const a=byId($('selR').value),b=byId($('selB').value);if(!a||!b)return;
   $('trainOut').textContent='Training…';
