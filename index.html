@@ -771,7 +771,7 @@ function newMatch(dA,dB,opt,hooks){
   const n=Math.max(1,Math.min(30,opt.count|0||1));
   const fs=[mk(dA,0,opt)];
   for(let i=0;i<n;i++){const o=i===0?opt:Object.assign({},opt,{car:[opt.car&&opt.car[0],null]});const f=mk(dB,1,o);f.idx=i;if(n>1)f.nm=`${dB.name} ${i+1}`;fs.push(f);}
-  const m={time:0,over:false,winner:null,draw:false,map,f:fs,n,physical:!!opt.physical,retrieve:!!opt.retrieve,grappling:!!opt.grappling,drama:!!opt.drama&&n===1,interactions:!!opt.interactions&&n===1,reactiveDefense:!!opt.reactiveDefense&&n===1,connected:!!opt.connected&&n===1&&!dA.beast&&!dB.beast,flowStats:Array.from({length:2},()=>({links:0,replies:0,completed:0,strings:0,stringsDone:0,beats:0})),defenseStats:[{block:0,parry:0,clash:0,interrupt:0},{block:0,parry:0,clash:0,interrupt:0}],rhythm:{side:null,streak:0,at:-99,sequence:0},grapples:[],dropped:[],
+  const m={time:0,over:false,winner:null,draw:false,map,f:fs,n,physical:!!opt.physical,retrieve:!!opt.retrieve,grappling:!!opt.grappling,drama:!!opt.drama&&n===1,interactions:!!opt.interactions&&n===1,reactiveDefense:!!opt.reactiveDefense&&n===1,connected:!!opt.connected&&n===1&&!dA.beast&&!dB.beast,flowStats:Array.from({length:2},()=>({links:0,replies:0,completed:0,strings:0,stringsDone:0,beats:0,branches:0,branchDone:0,replyStrings:0,replyDone:0})),defenseStats:[{block:0,parry:0,clash:0,interrupt:0},{block:0,parry:0,clash:0,interrupt:0}],rhythm:{side:null,streak:0,at:-99,sequence:0},grapples:[],dropped:[],
     log:(hooks&&hooks.log)||(()=>{}),fx:(hooks&&hooks.fx)||(()=>{})};
   m.f[0].x=map.sp[0][0];m.f[0].y=map.sp[0][1];
   m.f.slice(1).forEach((f,i)=>{const ring=Math.floor((i+1)/7),k=i===0?0:i,a=k*2.4,r=i===0?0:22+ring*22+(i%3)*6;f.x=map.sp[1][0]+Math.cos(a)*r+(map.kind==='field'?20:0)*Math.sign(Math.cos(a));f.y=map.sp[1][1]+Math.sin(a)*r*.6;MAP=map;keepIn(f);});
@@ -925,6 +925,37 @@ const STYLE_COMBOS={
  hema:[['Steel Measure','slash','backslash','thrust'],['Long Arc','overhead','slash']],
  kenjutsu:[['Moon Arc','slash','overhead'],['Silent Moon','overhead','thrust']]
 };
+// AA-C29: alternate animation endings and defensive reply strings.
+// Choices are fictional game presentation, not real-world technique rules.
+const COMBO_ROUTES={
+ fists:{quick:'jab',power:'upper',wide:'hook',reply:['jab','hook']},
+ knuckles:{quick:'jab',power:'upper',wide:'hook',reply:['hook','jab']},
+ knife:{quick:'thrust',power:'slash',wide:'backslash',reply:['slash','thrust']},
+ daggers:{quick:'thrust',power:'slash',wide:'backslash',reply:['backslash','thrust']},
+ short:{quick:'thrust',power:'slash',wide:'backslash',reply:['slash','thrust']},
+ shortsword:{quick:'thrust',power:'overhead',wide:'backslash',reply:['backslash','slash']},
+ sword:{quick:'thrust',power:'overhead',wide:'backslash',reply:['backslash','thrust']},
+ thrust:{quick:'thrust',power:'slash',wide:'backslash',reply:['thrust','slash']},
+ blades:{quick:'thrust',power:'overhead',wide:'backslash',reply:['backslash','slash']},
+ bladeside:{quick:'thrust',power:'slash',wide:'backslash',reply:['slash','thrust']},
+ greatsword:{quick:'slash',power:'overhead',wide:'backslash',reply:['backslash','overhead']},
+ heavy:{quick:'slash',power:'overhead',wide:'backslash',reply:['slash','overhead']},
+ axe:{quick:'slash',power:'overhead',wide:'backslash',reply:['backslash','overhead']},
+ spear:{quick:'thrust',power:'overhead',wide:'slash',reply:['thrust','slash']},
+ polesword:{quick:'thrust',power:'overhead',wide:'backslash',reply:['slash','thrust']},
+ chain:{quick:'slash',power:'overhead',wide:'backslash',reply:['backslash','slash']},
+ claws:{quick:'slash',power:'upper',wide:'backslash',reply:['slash','backslash']}
+};
+function comboBranch(p,op,c){
+ const route=COMBO_ROUTES[p.wk];if(!route||c.next!==c.moves.length-1||c.next<1||c.branch||c.reply)return null;
+ const discipline=c.style&&DISCIPLINES[c.style];
+ const allowed=discipline?new Set(discipline.moves):null;
+ const stamina=p.st/Math.max(1,p.stMax),range=Math.hypot(p.x-op.x,p.y-op.y)/Math.max(1,reachOf(p,p.wk));
+ const options=stamina<.48||range>.85?['quick','wide','power']:op.stun>.08||op.state==='rec'?['power','wide','quick']:['wide','quick','power'];
+ const key=options.find(k=>route[k]!==c.moves[c.next]&&(!allowed||allowed.has(route[k])));
+ if(!key||Math.random()>.62)return null;
+ return {key,move:route[key]};
+}
 function comboLibrary(f){
  const base=WEAPON_COMBOS[f.wk];if(!base)return null;
  const ds=activeDisciplines(f).filter(d=>STYLE_COMBOS[d.id]&&
@@ -941,17 +972,23 @@ function beginComboBeat(p,op,m,flow){
  let c=p.combo;
  if(!(flow==='link'&&c&&c.target===op&&c.weapon===p.wk&&c.next<c.moves.length)){
   const lib=comboLibrary(p);if(!lib){clearCombo(p);return;}
-  const [name,...moves]=pick(lib);
-  c=p.combo={name,moves,next:0,target:op,weapon:p.wk};
-  m.flowStats[p.side].strings++;
+  const route=COMBO_ROUTES[p.wk],style=Object.keys(STYLE_COMBOS).find(id=>STYLE_COMBOS[id]===lib)||null;
+  const replying=flow==='reply'&&route;
+  const [name,...moves]=replying?[p.replyKind==='parry'?'Iron Reply':p.replyKind==='clash'?'Rebound':'Guard Reply',...route.reply]:pick(lib);
+  c=p.combo={name,moves,next:0,target:op,weapon:p.wk,style:replying?null:style,reply:!!replying,branch:null};
+  const stat=m.flowStats[p.side];stat.strings++;if(replying)stat.replyStrings++;
+ }else{
+  const alternate=comboBranch(p,op,c);
+  if(alternate){c.moves[c.next]=alternate.move;c.branch=alternate.key;m.flowStats[p.side].branches++;m.fx('callout',p,0,null,{n:alternate.key.toUpperCase()+' FINISH'});}
+
  }
  p.comboBeat={index:c.next,combo:c};
  p.swing=c.moves[c.next];
- const label=c.name+' '+(c.next+1)+'/'+c.moves.length;
+ const label=c.name+' '+(c.next+1)+'/'+c.moves.length+(c.branch?' · '+c.branch:'');
  if(c.next>0)m.fx('callout',p,0,null,{n:label});
  // Heavy weapons retain a longer visible commitment; links never erase the recovery phase.
  const mass=['axe','heavy','greatsword','polesword'].includes(p.wk);
- p.t=Math.max(p.t,mass?.30:.22);
+ p.t=Math.max(p.t,mass?.30:.22)+(c.branch==='power'?.09:0);
  p.wdur=p.t;
 }
 function comboLanded(p,op,m,beat){
@@ -959,8 +996,8 @@ function comboLanded(p,op,m,beat){
  const c=beat.combo;c.next=beat.index+1;
  const stat=m.flowStats[p.side];stat.beats++;
  if(c.next>=c.moves.length){
-  stat.stringsDone++;p.lastCombo=c.name;
-  m.log(p.nm+' completes '+c.name+' ('+c.moves.length+' hits).',p.side,true);
+  stat.stringsDone++;if(c.branch)stat.branchDone++;if(c.reply)stat.replyDone++;p.lastCombo=c.name+(c.branch?' · '+c.branch:'');
+  m.log(p.nm+' completes '+p.lastCombo+' ('+c.moves.length+' hits).',p.side,true);
   m.fx('callout',p,0,null,{n:'COMBO ×'+c.moves.length});clearCombo(p);return false;
  }
  return true;
@@ -970,7 +1007,7 @@ function clearFlow(p){
  p.flowUntil=0;p.replyUntil=0;p.flowResult=false;p.flowCount=0;p.flowActive=null;clearCombo(p);
 }
 function flowEligible(p,m){
- return m.connected&&!p.down&&!p.d.beast&&!p.grapple&&!p.retrieving&&!p.fleeing&&p.stun<=0&&m.time>=(p.groundUntil||0)&&!p.cfg&&!!WEAPON_COMBOS[p.wk];
+ return m.connected&&!p.down&&!p.d.beast&&!p.grapple&&!p.retrieving&&!p.fleeing&&p.stun<=0&&m.time>=(p.groundUntil||0)&&!!WEAPON_COMBOS[p.wk];
 }
 function flowChoice(p,op,m){
  if(!flowEligible(p,m)||op.down||op.grapple||m.time<(op.groundUntil||0)||p.st/p.stMax<.32||p.rhythmReset||p.rhythmPhase==='recovery'&&m.time<(p.rhythmUntil||0))return null;
@@ -1160,7 +1197,7 @@ function think(me,op,dt,m){
     me.holdT=null;
     flowBegin(me,op,m,flow);
     me.swings++;
-    if(me.cfg&&me.swings>=me.nextSwap){
+    if(me.cfg&&!flow&&me.swings>=me.nextSwap){
       const prevW=me.wk;{let ni;do{ni=Math.floor(Math.random()*me.cfg.length);}while(ni===me.cfgI&&me.cfg.length>1);me.cfgI=ni;}me.wk=me.cfg[me.cfgI];me.swapAtk=true;me.swapTo=me.wk==='fists'?'flamingo':'switch';
       if(me.wk==='fists'&&W[prevW]&&W[prevW].len)m.fx('toss',op,0,me,prevW);
       me.nextSwap=me.swings+3+Math.floor(Math.random()*3);
@@ -1362,7 +1399,7 @@ function defensiveOutcome(me,op,m,act,sp,isCounter){
  me.deflectedAt=m.time;me.deflectedKind=outcome;me.sp=false;
  if(outcome==='clash')cancelWind(op,m);
  if(outcome==='parry'){op.cd=Math.min(op.cd,.18);me.cd=Math.max(me.cd,.36);}
- if(m.connected){clearFlow(me);clearFlow(op);if(flowEligible(op,m)&&op.st/op.stMax>=.32){op.replyUntil=m.time+1.05;op.replyTarget=me;op.replyWeapon=op.wk;if(!op.rhythmReset&&op.state==='idle')op.cd=Math.min(op.cd,.22);}}
+ if(m.connected){clearFlow(me);clearFlow(op);if(flowEligible(op,m)&&op.st/op.stMax>=.32){op.replyUntil=m.time+1.05;op.replyTarget=me;op.replyWeapon=op.wk;op.replyKind=outcome;if(!op.rhythmReset&&op.state==='idle')op.cd=Math.min(op.cd,.22);}}
  m.defenseStats[op.side][outcome]++;
  m.log(op.nm+(outcome==='clash'?' meets the attack in a clash.':outcome==='parry'?' deflects the attack.':' blocks the attack.')+' No damage.',op.side,true);
  m.fx('defense',op,0,me,{outcome});return true;
@@ -3439,7 +3476,7 @@ function line(x1,y1,x2,y2,c,w){ctx.strokeStyle=c;ctx.lineWidth=w;ctx.beginPath()
 /* ---------- HUD ---------- */
 function setHud(){
   const fs=$('flowStatus');
-  fs.textContent=!$('connectedCombat').checked?'Connected exchanges disabled':Number($('cntB').value)>1?'Group combat · original exchange rules':match?.connected?match.f.map(p=>{const t=match.flowStats[p.side];return p.nm+': '+t.links+' linked attempts · '+t.replies+' responses · '+t.completed+' landed follow-ups · '+t.stringsDone+'/'+t.strings+' combos'+(p.lastCombo?' · Last: '+p.lastCombo:'');}).join('  |  '):'Weapon combos · available in fighter duels';
+  fs.textContent=!$('connectedCombat').checked?'Connected exchanges disabled':Number($('cntB').value)>1?'Group combat · original exchange rules':match?.connected?match.f.map(p=>{const t=match.flowStats[p.side];return p.nm+': '+t.links+' linked attempts · '+t.replies+' responses · '+t.completed+' landed follow-ups · '+t.stringsDone+'/'+t.strings+' combos · '+t.branchDone+'/'+t.branches+' alternate finishes · '+t.replyDone+'/'+t.replyStrings+' reply combos'+(p.lastCombo?' · Last: '+p.lastCombo:'');}).join('  |  '):'Weapon combos · available in fighter duels';
   const ds=$('defenseStatus');
   if(!$('reactiveDefense').checked)ds.textContent='Reactive defense disabled';
   else if(Number($('cntB').value)>1)ds.textContent='Group combat · original defense';
