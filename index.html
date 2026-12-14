@@ -29,7 +29,7 @@ header p{margin:4px 0 0;color:var(--dim);font-size:15px}
 </style>
 <header class="wrap">
   <h1>The Crucible · fight simulator</h1>
-  <small style="color:var(--gold)">CURRENT BUILD · Articulation 02</small>
+  <small style="color:var(--gold)">CURRENT BUILD · Tournament 01</small>
   <p>Ashmere · Year 755. Put two fighters in, ring the bell, and let their stats fight it out.</p>
 </header>
 
@@ -94,6 +94,16 @@ canvas{display:block;width:100%;height:auto;aspect-ratio:16/10}
     <select id="mtype" aria-label="Match type"><option value="filed">Match: gear as filed</option><option value="nomagic">Match: as equipped, no guns or magic</option><option value="condemned">Match: Condemned Slot</option><option value="bare">Match: bare hands</option></select>
   </div>
   <p id="rule" style="color:var(--dim);font-size:14px;margin:-4px 0 12px"></p>
+  <details id="cupPanel" class="card" style="margin-bottom:16px">
+    <summary style="cursor:pointer;font-weight:700;color:var(--gold)">Tournament · 4 or 8 fighters</summary>
+    <p class="note">Single elimination. Choose distinct roster entries, then watch each live bout. Fighters start each bout with fresh health, stamina and mana. Draws are replayed. Existing arena rules apply; training is disabled for tournament bouts.</p>
+    <label for="cupSize">Entrants</label> <select id="cupSize"><option value="4">4 · two semifinals</option><option value="8">8 · four quarterfinals</option></select>
+    <div id="cupSeeds" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px;margin:10px 0"></div>
+    <div class="controls"><button id="cupCreate">Create tournament</button><button id="cupNext" disabled>Fight next bout</button><button id="cupEnd" disabled>Close tournament</button></div>
+    <p id="cupStatus" role="status" style="color:var(--gold);font-weight:600"></p>
+    <div id="cupBracket" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px"></div>
+    <p class="note">Tournament results are session-only and do not establish Ashfall canon.</p>
+  </details>
 </main>
 
 <style>
@@ -1217,10 +1227,11 @@ function start(){
   $('banner').classList.remove('on');
   running=true;paused=false;$('pause').textContent='Pause';$('go').textContent='Restart';
   last=performance.now();
-  setHud();requestAnimationFrame(loop);
+  setHud();const token=++arenaRunToken;requestAnimationFrame(now=>loop(now,token));
 }
-function loop(now){
-  if(!running)return;
+let arenaRunToken=0;
+function loop(now,token){
+  if(!running||token!==arenaRunToken)return;
   const real=Math.min(.05,(now-last)/1000);last=now;
   if(!paused){
     let dt=real*speed;
@@ -1233,16 +1244,17 @@ function loop(now){
     match.post=(match.post||0)+real;
     if(match.post>2.5&&!parts.length){running=false;render();return;}
   }
-  requestAnimationFrame(loop);
+  requestAnimationFrame(t=>loop(t,token));
 }
 function showBanner(){
   $('banner').classList.add('on');
-  if($('learnOn').checked&&!match.learned){match.learned=true;const ups=learn(match);saveCar();
+  if(!cup&&$('learnOn').checked&&!match.learned){match.learned=true;const ups=learn(match);saveCar();
     for(const f of match.f){const c=f.car;if(!c)continue;addLog(`${f.d.name}: ${c.w}–${c.l}${c.d?'–'+c.d:''} in the sim · ${LVLS[lvlOf(c)][1]} · ${learnedText(c)}.`,f.side);}
     ups.forEach(u=>addLog(u.text,u.side,true));tape();}
   const mm=Math.floor(match.time/60),ss=String(Math.floor(match.time%60)).padStart(2,'0');
   if(match.draw){$('banT').textContent='Draw';$('banS').textContent=match.ot?'Still standing after overtime.':'Both still standing at the horn.';}
   else{const w=match.winner;if(match.n>1&&w.side===1){const left=match.f.filter(f=>f.side===1&&!f.down).length;$('banT').textContent=`The ${w.d.plural||w.d.name} win`;$('banS').textContent=`${mm}:${ss} · ${left} of ${match.n} still standing`;}else{const kills=match.f.filter(f=>f.side!==w.side&&f.down&&!f.fled).length,fled=match.f.filter(f=>f.fled).length;$('banT').textContent=`${w.d.name} wins`;$('banS').textContent=match.n>1?`${mm}:${ss} · ${kills} down${fled?`, ${fled} fled`:''} · ${f2(w.hp)} HP left`:`${mm}:${ss} · ${w.hits} hits landed · ${f2(w.hp)} HP left`;}}
+  cupFinishBout(match);
 }
 function updParts(dt){
   for(const p of parts){
@@ -1824,6 +1836,75 @@ $('eDel').addEventListener('click',()=>{
   try{localStorage.setItem(KEY,JSON.stringify(custom));}catch(e){}
   fillSelects();defCls();changed();$('eMsg').textContent=`${f.name} deleted.`;
 });
+
+/* ---------- Tournament 01: session-local event management, existing combat engine ---------- */
+function makeCup(ids){
+  if(!Array.isArray(ids)||![4,8].includes(ids.length)||ids.some(x=>typeof x!=='string'||!x)||new Set(ids).size!==ids.length)throw Error('Choose four or eight distinct fighters.');
+  return {rounds:[Array.from({length:ids.length/2},(_,i)=>({a:ids[i*2],b:ids[i*2+1],winner:null,attempts:[]}))],round:0,index:0,champion:null,active:false};
+}
+function cupPair(c){return c&& !c.champion?c.rounds[c.round][c.index]:null;}
+function cupResult(c,outcome,seconds){
+  const p=cupPair(c);if(!p||!c.active||p.winner)throw Error('No active tournament bout.');
+  if(!['draw','red','blue'].includes(outcome)||!Number.isFinite(seconds)||seconds<0)throw Error('Invalid bout result.');
+  p.attempts.push({outcome,seconds});c.active=false;
+  if(outcome==='draw')return;
+  p.winner=outcome==='red'?p.a:p.b;
+  const round=c.rounds[c.round];c.index++;
+  if(c.index<round.length)return;
+  if(round.length===1){c.champion=p.winner;return;}
+  const winners=round.map(x=>x.winner);c.rounds.push(Array.from({length:winners.length/2},(_,i)=>({a:winners[i*2],b:winners[i*2+1],winner:null,attempts:[]})));c.round++;c.index=0;
+}
+let cup=null,cupMatch=null,cupSaved=null;
+const cupName=id=>{const f=byId(id);return f?f.full||f.name:id;};
+function cupSeeds(){
+  const host=$('cupSeeds'),old=[...host.querySelectorAll('select')].map(e=>e.value);host.replaceChildren();
+  const n=+$('cupSize').value,roster=all();
+  for(let i=0;i<n;i++){const label=document.createElement('label'),sel=document.createElement('select');label.textContent='Seed '+(i+1)+' ';sel.style.width='100%';sel.setAttribute('aria-label','Tournament seed '+(i+1));for(const f of roster){const o=document.createElement('option');o.value=f.id;o.textContent=f.full||f.name;sel.append(o);}sel.value=old[i]&&byId(old[i])?old[i]:(roster[i]||roster[0]).id;label.append(sel);host.append(label);}
+}
+const cupLocks=['selR','selB','clsR','clsB','cntB','barrier','ground','mtype','learnOn','go','trainBtn','oddsBtn','forgetBtn','eSave','eDel','impGo','impClear','cupSize','cupCreate'];
+function cupLock(on){for(const id of cupLocks)$(id).disabled=on;for(const e of $('cupSeeds').querySelectorAll('select'))e.disabled=on;if(!on)defCls();}
+function cupRender(){
+  const host=$('cupBracket');host.replaceChildren();$('cupNext').disabled=!cup||cup.active||!!cup.champion;$('cupEnd').disabled=!cup;
+  if(!cup)return;
+  for(const round of cup.rounds){const col=document.createElement('div'),h=document.createElement('strong');h.textContent=round.length===1?'Final':round.length===2?'Semifinals':'Quarterfinals';col.append(h);
+    round.forEach((p,i)=>{const item=document.createElement('div');item.style.cssText='border:1px solid var(--line);border-radius:8px;padding:9px;margin-top:6px;font-size:14px';const pair=document.createElement('div');pair.textContent=cupName(p.a)+' vs '+cupName(p.b);item.append(pair);const status=document.createElement('small');status.style.color='var(--dim)';status.textContent=p.winner?'Winner: '+cupName(p.winner):p.attempts.length?p.attempts.length+' draw(s) · rematch required':p===cupPair(cup)&&cup.active?'Live':'Waiting';item.append(status);col.append(item);});host.append(col);}
+  const p=cupPair(cup);$('cupStatus').textContent=cup.champion?'Champion: '+cupName(cup.champion):cup.active?'Live: '+cupName(p.a)+' vs '+cupName(p.b):p.attempts.length?'Draw. Replay '+cupName(p.a)+' vs '+cupName(p.b):'Next: '+cupName(p.a)+' vs '+cupName(p.b);
+  $('cupNext').textContent=p&&p.attempts.length?'Replay bout':'Fight next bout';
+}
+function cupFinishBout(m){
+  if(!cup||!cup.active||cupMatch!==m||!m.over)return;
+  const outcome=m.draw?'draw':m.winner.side===0?'red':'blue';
+  cupResult(cup,outcome,m.time);cupMatch=null;cupRender();
+}
+function cupCreate(){
+  if(cup)return;
+  try{
+    const ids=[...$('cupSeeds').querySelectorAll('select')].map(e=>e.value),next=makeCup(ids);
+    if(ids.some(id=>!byId(id)))throw Error('An entrant is missing. Choose the fighters again.');
+    cupSaved={red:$('selR').value,blue:$('selB').value,redClass:$('clsR').value,blueClass:$('clsB').value,count:$('cntB').value};
+    running=false;++arenaRunToken;match=null;cup=next;cupMatch=null;changed();cupLock(true);cupRender();
+  }catch(e){$('cupStatus').textContent=e.message;}
+}
+function cupNext(){
+  if(!cup||cup.active||cup.champion)return;
+  const p=cupPair(cup);if(!byId(p.a)||!byId(p.b)){$('cupStatus').textContent='Entrant missing; close tournament and choose again.';return;}
+  running=false;++arenaRunToken;
+  $('selR').value=p.a;$('selB').value=p.b;$('cntB').value='1';defCls();cupLock(true);
+  cup.active=true;start();cupMatch=match;cupRender();
+}
+function cupClose(){
+  if(!cup)return;if(!cup.champion&&!confirm('Close this tournament? Unfinished bracket results will be discarded.'))return;
+  running=false;++arenaRunToken;cup=null;cupMatch=null;
+  if(cupSaved){$('selR').value=byId(cupSaved.red)?cupSaved.red:'brick';$('selB').value=byId(cupSaved.blue)?cupSaved.blue:'slate';$('cntB').value=cupSaved.count;cupLock(false);$('clsR').value=cupSaved.redClass;$('clsB').value=cupSaved.blueClass;}
+  else cupLock(false);
+  cupSaved=null;changed();cupSeeds();cupRender();$('cupStatus').textContent='Tournament closed. Free match restored.';
+}
+$('cupSize').addEventListener('change',cupSeeds);
+$('cupPanel').addEventListener('toggle',()=>{if($('cupPanel').open&&!cup)cupSeeds();});
+$('cupCreate').addEventListener('click',cupCreate);
+$('cupNext').addEventListener('click',cupNext);
+$('cupEnd').addEventListener('click',cupClose);
+cupSeeds();cupRender();
 
 size();setHud();tape();render();$('rule').textContent=RULES.filed;
 }
