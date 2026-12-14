@@ -893,15 +893,15 @@ function keepIn(p){
 /* AA-C27: authored arcade weapon strings. Each beat uses the ordinary paid
    attack path and the existing pose library; no automatic damage or stun. */
 const WEAPON_COMBOS={
- fists:[['Ashfall Rush','jab','hook','upper'],['Crosswind','jab','kick','hook']],
- knuckles:[['Iron Rhythm','jab','hook','upper'],['Foundry Beat','hook','jab','hook']],
- knife:[['Needle Flash','thrust','slash','thrust'],['Silver Flicker','slash','backslash','thrust']],
+ fists:[['Ashfall Rush','jab','hook','upper'],['Crosswind','jab','kick']],
+ knuckles:[['Iron Rhythm','jab','hook','upper'],['Foundry Beat','hook','jab']],
+ knife:[['Needle Flash','thrust','slash','thrust'],['Silver Flicker','slash','backslash']],
  short:[['Cinder Flick','slash','thrust','backslash'],['Needle Echo','thrust','slash']],
  shortsword:[['Cinder Arc','slash','backslash','thrust'],['Iron Crescent','overhead','slash']],
- sword:[['Ashen Cross','slash','backslash','overhead'],['Iron Echo','thrust','slash','backslash']],
+ sword:[['Ashen Cross','slash','backslash','overhead'],['Iron Echo','thrust','slash']],
  thrust:[['Silver Line','thrust','backslash','thrust'],['Gilded Arc','slash','thrust']],
- blades:[['Twin Tempest','slash','backslash','slash'],['Mirror Flash','backslash','slash','thrust']],
- bladeside:[['Sidewind','slash','thrust','backslash'],['Steel Echo','thrust','slash']],
+ blades:[['Twin Tempest','slash','backslash','slash'],['Mirror Flash','backslash','slash']],
+ bladeside:[['Sidewind','slash','thrust'],['Steel Echo','thrust','slash']],
  greatsword:[['Blackthorn Arc','slash','overhead'],['Iron Tide','backslash','overhead']],
  heavy:[['Foundry Bell','slash','overhead'],['Anvil Echo','backslash','overhead']],
  axe:[['Reaper Arc','slash','overhead'],['Splinterfall','backslash','overhead']],
@@ -945,7 +945,7 @@ function beginComboBeat(p,op,m,flow){
  p.comboBeat={index:c.next,combo:c};
  p.swing=c.moves[c.next];
  const label=c.name+' '+(c.next+1)+'/'+c.moves.length;
- m.fx('callout',p,0,null,{n:label});
+ if(c.next>0)m.fx('callout',p,0,null,{n:label});
  // Heavy weapons retain a longer visible commitment; links never erase the recovery phase.
  const mass=['axe','heavy','greatsword','polesword'].includes(p.wk);
  p.t=Math.max(p.t,mass?.30:.22);
@@ -978,7 +978,7 @@ function flowChoice(p,op,m){
 function prepareFlow(p,m){
  if(!m.connected)return;
  if(p.flowResult&&flowEligible(p,m)&&(p.flowCount||0)<2&&p.st/p.stMax>=.32&&!(p.rhythmPhase==='recovery'&&m.time<(p.rhythmUntil||0))&&p.flowWeapon===p.wk){
-  p.flowUntil=m.time+.85;p.cd=Math.min(p.cd,.16);
+  p.flowUntil=m.time+1.05;p.cd=Math.min(p.cd,.09);
  }
  p.flowResult=false;
  if(p.combo&&!(p.flowUntil>m.time))clearCombo(p);
@@ -1392,6 +1392,8 @@ function resolve(me,op,m,isCounter){
   if(amb)hc+=.2;
   if(tr.includes('pack')){const al=m.f.filter(f=>f.side===me.side&&f!==me&&!f.down&&Math.hypot(f.x-op.x,f.y-op.y)<75).length;hc+=Math.min(.18,.06*al);}
   const frenzy=tr.includes('frenzy')&&m.f.filter(f=>f.side===me.side&&!f.down).length>=10;if(frenzy)hc+=.1;
+  // Small arcade continuity allowance, not a guaranteed follow-up.
+  if(comboBeat&&comboBeat.index>0&&me.combo===comboBeat.combo)hc+=.07;
   hc=clamp(hc,.1,.95);
   if(Math.random()>hc){
     m.log(act?(ranged?`${A_}'s ${act.n} misses ${B_}.`:`${B_} reads the ${act.n} and isn't there.`):pick(MISS).replace(/\{A\}/g,A_).replace(/\{B\}/g,B_),me.side);
