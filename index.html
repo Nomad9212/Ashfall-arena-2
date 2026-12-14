@@ -29,7 +29,7 @@ header p{margin:4px 0 0;color:var(--dim);font-size:15px}
 </style>
 <header class="wrap">
   <h1>The Crucible · fight simulator</h1>
-  <small style="color:var(--gold)">CURRENT BUILD · Arcade Characters 01</small>
+  <small style="color:var(--gold)">CURRENT BUILD · Arena Assets 01</small>
   <p>Ashmere · Year 755. Put two fighters in, ring the bell, and let their stats fight it out.</p>
 </header>
 
@@ -93,8 +93,8 @@ canvas{display:block;width:100%;height:auto;aspect-ratio:16/10}
   </div>
 
   <div class="view-controls" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0">
-    <div class="seg" role="group" aria-label="Viewing mode"><button id="viewArcade" type="button" aria-pressed="true">Classic arcade</button><button id="viewArena" type="button" aria-pressed="false">Arena view</button></div>
-    <small id="viewStatus" style="color:var(--dim)">Side-on duel camera</small><label class="tog"><input type="checkbox" id="arcadeDetail" checked> Arcade character detail</label>
+    <div class="seg" role="group" aria-label="Viewing mode"><button id="viewArcade" type="button" aria-pressed="false">Classic arcade</button><button id="viewArena" type="button" aria-pressed="true">Arena view</button></div>
+    <small id="viewStatus" style="color:var(--dim)">Full arena camera</small><label class="tog"><input type="checkbox" id="assetTextures" checked> Environment textures</label><small id="assetStatus" role="status" style="color:var(--dim)">Loading environment assets…</small><label class="tog"><input type="checkbox" id="arcadeDetail" checked> Arcade character detail</label>
   </div>
   <div class="stage">
     <canvas id="cv" width="800" height="500" aria-label="Arena view of the fight"></canvas>
@@ -1352,7 +1352,7 @@ const defCls=()=>{syncCorner('R');syncCorner('B');};
 
 /* ---------- canvas ---------- */
 const cv=$('cv'),ctx=cv.getContext('2d');
-let k=1,dpr=1,bg=null,arcadeBg=null,arcadeBgKey='',viewMode='arcade',arcadeDetailPass=false;
+let k=1,dpr=1,bg=null,arcadeBg=null,arcadeBgKey='',viewMode='arena',arcadeDetailPass=false;
 const COL=['#e0452b','#3d8bfd'];
 // AA-C11: visual dimensions, separate from simulation size and hit/reach rules.
 // Provisional game estimates, except known character heights. Quad height = shoulder height;
@@ -1404,6 +1404,51 @@ function syncScale(side){
  const v=visualDimensions(d),factor=scalePercent(side==='R'?0:1),h=Math.round(v.height*factor),ft=Math.floor(h/12),inch=h%12;
  $('scaleInfo'+side).textContent=ft+' ft '+inch+' in '+(d.body==='quad'||d.body==='wyvern'?'at shoulder':d.body==='spider'?'standing height':'tall')+(v.length?' · '+Math.round(v.length*factor/12*10)/10+' ft length':'')+' · '+v.source;
 }
+/* AA-C18: local, optional asset pack. No dependency on remote image hosts.
+   Texture files and their provenance are recorded in assets/manifest.json.
+   Failure to load any asset preserves the procedural background. */
+const ARENA_ASSETS={
+ stoneFloor:{path:'assets/textures/stone_floor_diff_1k.jpg',img:null,state:'pending'},
+ stoneWall:{path:'assets/textures/stone_wall_02_diff_1k.jpg',img:null,state:'pending'}
+};
+let assetRefreshQueued=false;
+function refreshAssetStatus(){
+ const entries=Object.values(ARENA_ASSETS),loaded=entries.filter(a=>a.state==='ready').length,pending=entries.filter(a=>a.state==='pending').length;
+ $('assetStatus').textContent=!$('assetTextures').checked?'Procedural surfaces':pending?'Loading environment assets · '+loaded+'/'+entries.length:loaded+' / '+entries.length+' textures ready'+(loaded<entries.length?' · fallback active':'');
+}
+function scheduleAssetRefresh(){
+ if(assetRefreshQueued)return;assetRefreshQueued=true;
+ requestAnimationFrame(()=>{assetRefreshQueued=false;size();render();refreshAssetStatus();});
+}
+function loadArenaAssets(){
+ if(typeof Image==='undefined'){for(const a of Object.values(ARENA_ASSETS))a.state='failed';refreshAssetStatus();return;}
+ for(const a of Object.values(ARENA_ASSETS)){
+  const img=new Image();a.img=img;
+  img.onload=()=>{a.state=img.naturalWidth>0&&img.naturalHeight>0?'ready':'failed';scheduleAssetRefresh();};
+  img.onerror=()=>{a.state='failed';scheduleAssetRefresh();};
+  img.src=a.path;
+ }
+ refreshAssetStatus();
+}
+function textureReady(id){const a=ARENA_ASSETS[id];return $('assetTextures').checked&&a&&a.state==='ready'&&a.img&&a.img.naturalWidth>0&&a.img.naturalHeight>0?a.img:null;}
+// Draw a repeated texture inside the existing shape mask, preserving collision geometry.
+function textureTile(g,id,x,y,w,h,tileW,tileH,opacity){
+ const img=textureReady(id);if(!img||w<=0||h<=0||tileW<=0||tileH<=0)return false;
+ g.save();try{g.globalAlpha*=opacity;
+  for(let yy=y;yy<y+h;yy+=tileH)for(let xx=x;xx<x+w;xx+=tileW){
+   const dw=Math.min(tileW,x+w-xx),dh=Math.min(tileH,y+h-yy);
+   g.drawImage(img,0,0,img.naturalWidth*dw/tileW,img.naturalHeight*dh/tileH,xx,yy,dw,dh);
+  }return true;
+ }catch(e){return false;}finally{g.restore();}
+}
+function arenaFloorTexture(g,kind){
+ if(!textureReady('stoneFloor'))return;
+ g.save();try{g.beginPath();g.ellipse(AR.cx,AR.cy,AR.rx,AR.ry,0,0,7);g.clip();
+  // Keep the open sand court visibly sandy. Ruin uses the exposed masonry finish.
+  textureTile(g,'stoneFloor',AR.cx-AR.rx,AR.cy-AR.ry,AR.rx*2,AR.ry*2,185,92,kind==='ruin'?.76:.26);
+  if(kind==='ruin'){g.fillStyle='rgba(45,31,23,.18)';g.fillRect(AR.cx-AR.rx,AR.cy-AR.ry,AR.rx*2,AR.ry*2);}
+ }finally{g.restore();}
+}
 function size(){
   arcadeBg=null;arcadeBgKey='';
   const w=cv.clientWidth||800;dpr=Math.min(2,window.devicePixelRatio||1);
@@ -1414,7 +1459,7 @@ function size(){
 function drawBg(g){
   const map=CURMAP||{kind:'arena',pat:[]};
   if(map.kind==='field'){drawField(g,map);return;}
-  drawArena(g);
+  drawArena(g);arenaFloorTexture(g,map.kind);
   for(const p of map.pat)drawPatch(g,p);
 }
 function drawPatch(g,p){
@@ -1445,6 +1490,7 @@ function drawArena(g){
   [[90,'#e0452b'],[260,'#f0b43c'],[540,'#f0b43c'],[710,'#3d8bfd']].forEach(([x,c])=>{g.fillStyle=c;g.globalAlpha=.85;g.fillRect(x-14,8,28,52);g.beginPath();g.moveTo(x-14,60);g.lineTo(x,72);g.lineTo(x+14,60);g.fill();g.globalAlpha=1;});
   g.fillStyle='#2b1d15';g.beginPath();g.ellipse(AR.cx,AR.cy,AR.rx+22,AR.ry+20,0,0,7);g.fill();
   g.fillStyle='#4a3324';g.beginPath();g.ellipse(AR.cx,AR.cy-4,AR.rx+12,AR.ry+10,0,0,7);g.fill();
+  if(textureReady('stoneWall')){g.save();try{g.beginPath();g.ellipse(AR.cx,AR.cy-4,AR.rx+12,AR.ry+10,0,0,7);g.clip();textureTile(g,'stoneWall',AR.cx-AR.rx-12,AR.cy-AR.ry-14,(AR.rx+12)*2,(AR.ry+10)*2,150,85,.65);}finally{g.restore();}}
   const sd=g.createRadialGradient(AR.cx,AR.cy-30,30,AR.cx,AR.cy,AR.rx);sd.addColorStop(0,'#d8b47c');sd.addColorStop(1,'#9c7746');
   g.fillStyle=sd;g.beginPath();g.ellipse(AR.cx,AR.cy,AR.rx,AR.ry,0,0,7);g.fill();
   for(let i=0;i<500;i++){const a=Math.random()*6.28,r=Math.sqrt(Math.random());g.fillStyle=`rgba(80,50,25,${Math.random()*.25})`;g.fillRect(AR.cx+Math.cos(a)*r*AR.rx,AR.cy+Math.sin(a)*r*AR.ry,2,1);}
@@ -1664,6 +1710,7 @@ function drawOb(o,fs){
     const h=o.broken?28+o.h*18:62+o.h*14;
     ctx.fillStyle='rgba(0,0,0,.25)';ctx.beginPath();ctx.ellipse(o.x+5,o.y+2,o.r*1.4,o.r*.45,0,0,7);ctx.fill();
     ctx.fillStyle=sculpted()&&detail?modelLight([o.x-o.r,o.y],[o.x+o.r,o.y],'#b9a88a','#d6c5a6'):'#b9a88a';ctx.fillRect(o.x-o.r,o.y-h,o.r*2,h);ctx.fillStyle='#9c8c70';ctx.fillRect(o.x+o.r*.3,o.y-h,o.r*.7,h);
+    if(detail)textureTile(ctx,'stoneWall',o.x-o.r,o.y-h,o.r*2,h,o.r*3.8,o.r*3.8,.72);
     ctx.fillStyle='#cdbd9d';ctx.beginPath();if(o.broken){ctx.moveTo(o.x-o.r,o.y-h);ctx.lineTo(o.x-o.r*.3,o.y-h-8);ctx.lineTo(o.x+o.r*.2,o.y-h-2);ctx.lineTo(o.x+o.r,o.y-h-10);ctx.lineTo(o.x+o.r,o.y-h);}else ctx.ellipse(o.x,o.y-h,o.r,o.r*.35,0,0,7);ctx.fill();
     ctx.fillStyle='#a89878';ctx.fillRect(o.x-o.r*1.25,o.y-6,o.r*2.5,7);
     if(detail){for(const t of [.27,.56,.81])seg([[o.x-o.r,o.y-h*t],[o.x+o.r,o.y-h*t]],.8,'#81725e');seg([[o.x-o.r*.40,o.y-h+8],[o.x-o.r*.40,o.y-8]],1.4,'#d8c9aa');if(o.broken)seg([[o.x+o.r*.15,o.y-h],[o.x-o.r*.21,o.y-h*.75],[o.x+o.r*.09,o.y-h*.55]],1,'#675d50');}
@@ -1726,7 +1773,7 @@ function classicBackdrop(g,kind){
   }
   g.fillStyle='rgba(125,156,141,.12)';g.fillRect(0,220,800,90);
  }else{
-  g.fillStyle='#26252c';g.fillRect(0,56,800,306);
+  g.fillStyle='#26252c';g.fillRect(0,56,800,306);textureTile(g,'stoneWall',0,56,800,306,180,130,.36);
   for(let i=0;i<7;i++){const x=i*120-18;
    g.beginPath();g.moveTo(x+8,342);g.lineTo(x+8,173);g.quadraticCurveTo(x+56,65,x+104,173);g.lineTo(x+104,342);g.closePath();g.fillStyle='#101117';g.fill();
    g.lineWidth=11;g.strokeStyle='#514743';g.stroke();
@@ -1744,6 +1791,7 @@ function classicBackdrop(g,kind){
  }
  const floor=g.createLinearGradient(0,340,0,500);floor.addColorStop(0,forest?'#454c39':'#665244');floor.addColorStop(1,forest?'#252e25':'#332925');
  g.fillStyle=floor;g.fillRect(0,350,800,150);
+ if(!forest)textureTile(g,'stoneFloor',0,350,800,150,190,86,ruin?.62:.45);
  g.strokeStyle=forest?'#303b2d':'#3d302b';g.lineWidth=2;
  for(const y of [356,377,408,452,499]){g.beginPath();g.moveTo(0,y);g.lineTo(800,y);g.stroke();}
  for(let x=-700;x<=1500;x+=190){g.beginPath();g.moveTo(400+(x-400)*.31,350);g.lineTo(x,500);g.stroke();}
@@ -2631,6 +2679,7 @@ function setViewMode(mode){
 $('viewArcade').addEventListener('click',()=>setViewMode('arcade'));
 $('viewArena').addEventListener('click',()=>setViewMode('arena'));
 $('arcadeDetail').addEventListener('change',render);
+$('assetTextures').addEventListener('change',()=>{size();render();refreshAssetStatus();});
 
 $('articulate').addEventListener('change',render);
 $('anatomical').addEventListener('change',render);
@@ -2755,7 +2804,7 @@ $('eDel').addEventListener('click',()=>{
   fillSelects();defCls();changed();$('eMsg').textContent=`${f.name} deleted.`;
 });
 
-defCls();size();changed();
+defCls();size();changed();loadArenaAssets();
 }
 </script>
 </body>

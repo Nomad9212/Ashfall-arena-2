@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "description": "Crucible 2D environment assets; local game-ready diffuse textures, no gameplay changes.",
+  "assets": [
+    {
+      "id": "stoneFloor",
+      "path": "assets/textures/stone_floor_diff_1k.jpg",
+      "type": "texture",
+      "resolution": "1024x1024",
+      "bytes": 911345,
+      "license": "CC0-1.0",
+      "source": "https://polyhaven.com/a/stone_floor",
+      "mirror": "https://github.com/zuujis-cc0/polyhaven-textures-stone-4/blob/main/stone_floor/1k/stone_floor_diff_1k.jpg",
+      "sourceBlob": "824129e89b5739fd51f293a01fc7106f66f1c3fd",
+      "sha256": "e97eb20c1b7379a0326074991bdd3cb6a15a0af399bb6798a7f814051e0937e7",
+      "use": "Arena ground, Ruin masonry, arcade floor"
+    },
+    {
+      "id": "stoneWall",
+      "path": "assets/textures/stone_wall_02_diff_1k.jpg",
+      "type": "texture",
+      "resolution": "1024x1024",
+      "bytes": 621925,
+      "license": "CC0-1.0",
+      "source": "https://polyhaven.com/a/stone_wall_02",
+      "mirror": "https://github.com/zuujis-cc0/polyhaven-textures-stone-4/blob/main/stone_wall_02/1k/stone_wall_02_diff_1k.jpg",
+      "sourceBlob": "23e9f422dfe66483cf0a681177a907b3acf4d0fc",
+      "sha256": "546c51130575b57db1c9690766c55df19e80bf122bd3630f25f82f2832998fa8",
+      "use": "Arena outer masonry ring, pillars, arcade wall"
+    }
+  ],
+  "plannedCategories": [
+    "environments",
+    "props",
+    "characters",
+    "creatures",
+    "weapons",
+    "animations",
+    "effects",
+    "audio",
+    "licenses"
+  ]
+}
