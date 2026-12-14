@@ -47,7 +47,7 @@ header p{margin:4px 0 0;color:var(--dim);font-size:15px}
 </style>
 <header class="wrap">
   <h1>The Crucible · fight simulator</h1>
-  <small style="color:var(--gold)">CURRENT BUILD · Ashfall Art 01</small>
+  <small style="color:var(--gold)">CURRENT BUILD · Ashfall Art 02 — Visibility Fix</small>
   <p>Ashmere · Year 755. Put two fighters in, ring the bell, and let their stats fight it out.</p>
 </header>
 
@@ -1682,7 +1682,7 @@ function artImage(k){return artOn()&&paintedArt?.[k]||null;}
 function atlasRect(sheet,key,img){const r=ART_RECTS[sheet]?.[key],d=ART_DIMS[sheet];if(!r||!d||!img)return null;return [r[0]*img.naturalWidth/d[0],r[1]*img.naturalHeight/d[1],(r[2]-r[0])*img.naturalWidth/d[0],(r[3]-r[1])*img.naturalHeight/d[1]];}
 function drawArtSprite(g,sheet,key,x,y,w,h){
  const img=artImage(sheet),r=atlasRect(sheet,key,img);if(!r||w<=0||h<=0)return false;
- g.drawImage(img,...r,x,y,w,h);return true;
+ try{g.drawImage(img,...r,x,y,w,h);return true;}catch(e){console.warn('Art sprite unavailable',sheet,key,e);return false;}
 }
 function artCropUrl(sheet,key){
  const img=artImage(sheet),r=atlasRect(sheet,key,img);if(!r)return '';
@@ -1692,7 +1692,7 @@ function artCropUrl(sheet,key){
 }
 function refreshPaintedArt(){
  document.body.classList.toggle('ashfall-art-on',artOn()&&!!paintedArt);
- if(artOn()&&paintedArt){document.body.style.setProperty('--ashfall-panel',artCropUrl('hud','panel'));document.body.style.setProperty('--ashfall-button',artCropUrl('hud','button'));}
+ if(artOn()&&paintedArt){try{document.body.style.setProperty('--ashfall-panel',artCropUrl('hud','panel'));document.body.style.setProperty('--ashfall-button',artCropUrl('hud','button'));}catch(e){console.warn('Optional panel textures unavailable',e);}}
  $('artStatus').textContent=!artOn()?'Original presentation':paintedArt?'Ashfall painted art · 6 assets loaded':'Ashfall industrial fallback · import painted pack';
  size();render();
 }
@@ -1703,7 +1703,7 @@ function validateArt(pack){if(!pack||pack.schema!=='ashfall-arena-art-v1'||!pack
 async function applyPaintedArt(pack,serial){validateArt(pack);const entries=await Promise.all(ART_KEYS.map(k=>new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>img.naturalWidth>0?resolve([k,img]):reject(Error('Invalid image '+k));img.onerror=()=>reject(Error('Could not decode '+k));img.src=pack.images[k];})));if(serial!==artSerial)return false;paintedArt=Object.fromEntries(entries);refreshPaintedArt();return true;}
 async function loadPaintedArt(){
  const serial=++artSerial;
- try{const response=await fetch('ashfall-art-pack.json',{cache:'no-cache'});if(response.ok){const pack=await response.json();if(await applyPaintedArt(pack,serial))return;}}catch(e){}
+ try{const response=await fetch('ashfall-art-pack.json?v=2',{cache:'no-cache'});if(response.ok){const pack=await response.json();if(await applyPaintedArt(pack,serial))return;}}catch(e){}
  try{const pack=await readCachedArt();if(pack&&await applyPaintedArt(pack,serial))return;}catch(e){}
  if(serial===artSerial)refreshPaintedArt();
 }
@@ -1790,7 +1790,7 @@ function paintedHud(m){
 
 function drawBg(g){
   const map=CURMAP||{kind:'arena',pat:[]};
-  if(artOn()){industrialStage(g,map.kind,true);for(const p of map.pat||[])drawPatch(g,p);return;}
+  if(artOn()){g.save();try{industrialStage(g,map.kind,true);for(const p of map.pat||[])drawPatch(g,p);return;}catch(e){console.warn('Arena art fallback',e);}finally{g.restore();}}
   if(map.kind==='field'){drawField(g,map);return;}
   drawArena(g);arenaFloorTexture(g,map.kind);
   for(const p of map.pat)drawPatch(g,p);
@@ -2076,7 +2076,7 @@ function updParts(dt){
 
 /* ---------- drawing ---------- */
 function drawOb(o,fs){
-  if(paintedObstacle(o,fs))return;
+  try{if(paintedObstacle(o,fs))return;}catch(e){console.warn('Obstacle art fallback',e);}
   const detail=detailedWorld();
   if(o.type==='tree'){
     ctx.fillStyle='rgba(0,0,0,.25)';ctx.beginPath();ctx.ellipse(o.x+6,o.y+2,o.cr*.9,o.cr*.32,0,0,7);ctx.fill();
@@ -2145,7 +2145,7 @@ function drawParticle(p){
 /* AA-C16: side-on projection of the same match. No state/position changes.
    The terrain is an illustrative stage backdrop; match collision still uses the original map. */
 function classicBackdrop(g,kind){
- if(artOn()){industrialStage(g,kind,false);return;}
+ if(artOn()){g.save();try{industrialStage(g,kind,false);return;}catch(e){console.warn('Arcade art fallback',e);}finally{g.restore();}}
  const forest=kind==='field',ruin=kind==='ruin',sky=g.createLinearGradient(0,0,0,420);
  sky.addColorStop(0,forest?'#101e21':'#11131b');sky.addColorStop(.6,forest?'#243b35':'#393136');sky.addColorStop(1,forest?'#53604a':'#594339');
  g.fillStyle=sky;g.fillRect(0,0,800,500);
@@ -2198,7 +2198,7 @@ function classicAt(cam,x,y,fn){
  try{ctx.translate(q[0],q[1]);ctx.scale(cam.zoom,cam.zoom);ctx.translate(-x,-y);fn();}finally{ctx.restore();}
 }
 function classicHud(m){
- if(paintedHud(m)){if(m.preview)cueLabel('RING THE BELL',400,112,'#e6cda0',1,24);return;}
+ try{if(paintedHud(m)){if(m.preview)cueLabel('RING THE BELL',400,112,'#e6cda0',1,24);return;}}catch(e){console.warn('HUD art fallback',e);}
  const a=m.f[0],b=m.f[1],frac=p=>Math.max(0,Math.min(1,p.hp/Math.max(1,p.max)));
  ctx.save();
  ctx.fillStyle='rgba(12,10,15,.82)';ctx.fillRect(0,0,800,84);
@@ -2751,7 +2751,40 @@ function walkFoot(w,phase,dir,H){
   return q<.5?[dir*span*(1-4*q),0]:[dir*span*(-1+2*ease((q-.5)*2)),-H*.105*Math.sin(PI*(q-.5)*2)];
 }
 function jointMark(x,y,r,c){ctx.fillStyle=c;ctx.beginPath();ctx.arc(x,y,r,0,2*PI);ctx.fill();}
-function fighter(p){if($('articulate').checked||physicalPoseActive(p,match.time+(match.post||0)))return articulatedFighter(p);return originalFighter(p);}
+// A render-only visibility layer. One broken model must not hide the rest
+// of the roster or interrupt a running bout.
+const modelRenderWarnings=new Set();
+function fighterVisibility(p){
+ if(!artOn()||p.fled||p.down)return;
+ const H=Math.max(12,visualHeight(p)),r=Math.max(10,H*.32),x=p.x,y=p.y;
+ ctx.save();try{
+  ctx.globalAlpha=1;
+  const glow=ctx.createRadialGradient(x,y-H*.46,H*.05,x,y-H*.46,H*.78);
+  glow.addColorStop(0,'rgba(229,224,203,.19)');glow.addColorStop(1,'rgba(229,224,203,0)');
+  ctx.fillStyle=glow;ctx.fillRect(x-H,y-H*1.4,H*2,H*1.8);
+  ctx.strokeStyle='rgba(8,12,15,.85)';ctx.lineWidth=3.5;ctx.beginPath();ctx.ellipse(x,y+1,r,r*.25,0,0,Math.PI*2);ctx.stroke();
+  ctx.strokeStyle=p.side===0?'#ff8e79':'#85ccff';ctx.lineWidth=1.65;ctx.beginPath();ctx.ellipse(x,y+1,r,r*.25,0,0,Math.PI*2);ctx.stroke();
+ }finally{ctx.restore();}
+}
+function emergencyFighter(p){
+ const H=Math.max(12,visualHeight(p)),c=p.side===0?'#ff8e79':'#85ccff';
+ ctx.save();try{ctx.globalAlpha=1;ctx.translate(p.x,p.y);if(p.down)ctx.rotate(-1.45);ctx.strokeStyle='#14191c';ctx.lineWidth=H*.11;ctx.lineCap='round';
+ const line=()=>{ctx.beginPath();ctx.moveTo(0,-H*.79);ctx.lineTo(0,-H*.32);ctx.lineTo(-H*.16,0);ctx.moveTo(0,-H*.32);ctx.lineTo(H*.16,0);ctx.moveTo(0,-H*.67);ctx.lineTo(H*.22*(p.f||1),-H*.52);ctx.moveTo(0,-H*.67);ctx.lineTo(-H*.17*(p.f||1),-H*.48);ctx.stroke();};
+ line();ctx.strokeStyle=c;ctx.lineWidth=H*.062;line();ctx.fillStyle=c;ctx.beginPath();ctx.arc(0,-H*.88,H*.09,0,Math.PI*2);ctx.fill();
+ }finally{ctx.restore();}
+}
+function fighter(p){
+ if(!p||p.fled)return;
+ // Record and restore the caller transform (including side-on camera and
+ // selection portrait transforms) if a model throws halfway through drawing.
+ const tr=ctx.getTransform(),alpha=ctx.globalAlpha;
+ const restore=()=>{ctx.setTransform(tr.a,tr.b,tr.c,tr.d,tr.e,tr.f);ctx.globalAlpha=alpha;};
+ try{fighterVisibility(p);}catch(e){restore();}
+ const primary=$('articulate').checked||physicalPoseActive(p,match.time+(match.post||0));
+ for(const draw of primary?[articulatedFighter,originalFighter,emergencyFighter]:[originalFighter,emergencyFighter]){
+  ctx.save();try{draw(p);return;}catch(e){const key=p.d.id+':'+draw.name;if(!modelRenderWarnings.has(key)){modelRenderWarnings.add(key);console.warn('Model fallback: '+p.nm,draw.name,e);}}finally{ctx.restore();restore();}
+ }
+}
 function originalFighter(p){
   const T=match.time+(match.post||0);
   if(p.fled)return;
@@ -3416,7 +3449,7 @@ function changed(){
   updateMatchupStatus();$('rule').textContent=RULES[$('mtype').value];
   try{setHud();tape();refreshPreview();render();}catch(e){$('matchupStatus').textContent='Lineup error: '+(e&&e.message||String(e));console.error(e);}
   $('oddsOut').innerHTML='<p>Runs the same matchup 500 times in an instant and counts who walks out.</p>';
-  if(!$('characterSelect').hidden)refreshCharacterSelect();
+  if(!$('characterSelect').hidden)try{refreshCharacterSelect();}catch(e){console.error('Character selection refresh',e);}
 }
 function updateMatchupStatus(){
   const a=byId($('selR').value),b=byId($('selB').value);
@@ -3533,7 +3566,7 @@ function refreshCharacterSelect(portraits=true){
   $('pickName'+side).textContent=def?.name||'Choose combatant';
   const gear=def?W[def.weapon]?.n||'Original gear':'';
   $('pickStats'+side).textContent=def?gear+' · '+f2(hpOf(def.stats))+' HP'+(def.beast?' · Creature':''):'No selection';
-  if(portraits)rosterPortrait(previewMatch?.f[i],$('portrait'+side));
+  if(portraits)try{rosterPortrait(previewMatch?.f[i],$('portrait'+side));}catch(e){console.warn('Portrait fallback',side,e);}
  }
  $('pickRed').setAttribute('aria-pressed',String(activePick==='R'));$('pickBlue').setAttribute('aria-pressed',String(activePick==='B'));
  const filter=$('rosterFilter').value,query=$('rosterSearch').value.trim().toLowerCase();
