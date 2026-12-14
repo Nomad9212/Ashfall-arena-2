@@ -29,7 +29,7 @@ header p{margin:4px 0 0;color:var(--dim);font-size:15px}
 </style>
 <header class="wrap">
   <h1>The Crucible · fight simulator</h1>
-  <small style="color:var(--gold)">CURRENT BUILD · Weapon Exchanges 01</small>
+  <small style="color:var(--gold)">CURRENT BUILD · Dramatic Combat 01</small>
   <p>Ashmere · Year 755. Put two fighters in, ring the bell, and let their stats fight it out.</p>
 </header>
 
@@ -120,10 +120,12 @@ canvas{display:block;width:100%;height:auto;aspect-ratio:16/10}
     <label class="tog"><input type="checkbox" id="physical" checked> Physical damage &amp; disarm</label>
     <label class="tog"><input type="checkbox" id="retrieve" checked> Seek dropped gear</label>
     <label class="tog"><input type="checkbox" id="grapple" checked> Grappling</label>
+    <label class="tog"><input type="checkbox" id="dramatic" checked> Dynamic fight rhythm</label>
     <select id="mtype" aria-label="Match type"><option value="filed">Match: gear as filed</option><option value="nomagic">Match: as equipped, no guns or magic</option><option value="condemned">Match: Condemned Slot</option><option value="bare">Match: bare hands</option></select>
   </div>
   <p id="rule" style="color:var(--dim);font-size:14px;margin:-4px 0 12px"></p>
   <p id="matchupStatus" role="status" style="color:var(--gold);font-size:14px;margin:0 0 12px"></p>
+  <p id="rhythmStatus" style="color:var(--dim);font-size:14px;margin:0 0 12px"></p>
   <details class="card" open style="margin-bottom:12px"><summary style="cursor:pointer;color:var(--gold);font-weight:700">Physical condition</summary><p style="font-size:13px;color:var(--dim);margin:6px 0">Optional fictional injury states and dropped melee equipment. Reset each bout. Critical hits retain their existing damage multiplier.</p><div id="injuryReport" style="font-size:14px;white-space:pre-line" role="status">Ring the bell to inspect fighters.</div></details>
 </main>
 
@@ -703,7 +705,7 @@ function newMatch(dA,dB,opt,hooks){
   const n=Math.max(1,Math.min(30,opt.count|0||1));
   const fs=[mk(dA,0,opt)];
   for(let i=0;i<n;i++){const o=i===0?opt:Object.assign({},opt,{car:[opt.car&&opt.car[0],null]});const f=mk(dB,1,o);f.idx=i;if(n>1)f.nm=`${dB.name} ${i+1}`;fs.push(f);}
-  const m={time:0,over:false,winner:null,draw:false,map,f:fs,n,physical:!!opt.physical,retrieve:!!opt.retrieve,grappling:!!opt.grappling,grapples:[],dropped:[],
+  const m={time:0,over:false,winner:null,draw:false,map,f:fs,n,physical:!!opt.physical,retrieve:!!opt.retrieve,grappling:!!opt.grappling,drama:!!opt.drama&&n===1,rhythm:{side:null,streak:0,at:-99,sequence:0},grapples:[],dropped:[],
     log:(hooks&&hooks.log)||(()=>{}),fx:(hooks&&hooks.fx)||(()=>{})};
   m.f[0].x=map.sp[0][0];m.f[0].y=map.sp[0][1];
   m.f.slice(1).forEach((f,i)=>{const ring=Math.floor((i+1)/7),k=i===0?0:i,a=k*2.4,r=i===0?0:22+ring*22+(i%3)*6;f.x=map.sp[1][0]+Math.cos(a)*r+(map.kind==='field'?20:0)*Math.sign(Math.cos(a));f.y=map.sp[1][1]+Math.sin(a)*r*.6;MAP=map;keepIn(f);});
@@ -793,6 +795,38 @@ function keepIn(p){
   if(MAP)for(const o of MAP.obs){const dx=p.x-o.x,dy=p.y-o.y,d=Math.hypot(dx,dy)||.01,mn=o.r+8*p.sz;if(d<mn){p.x=o.x+dx/d*mn;p.y=o.y+dy/d*mn;}}
 }
 
+/* AA-C21: fictional arcade pacing. Separate, normally resolved actions
+   form short bursts, followed by recovery. No automatic damage or hit bonus. */
+function rhythmCommit(me,m){
+ if(!m.drama)return;
+ const now=m.time,st=me.st/Math.max(1,me.stMax);
+ if(now-(me.rhythmAt??-99)>3.2||me.rhythmReset)me.rhythmCount=0;
+ me.rhythmAt=now;me.rhythmCount=(me.rhythmCount||0)+1;
+ if(me.rhythmCount>=3||st<.27){
+  me.rhythmCount=0;me.rhythmReset=true;me.rhythmPhase='reset';
+  me.cd+=st<.27?.70:.48;
+ }else{
+  me.rhythmPhase='burst';
+  me.cd*=me.rhythmCount===1?.76:.67;
+ }
+}
+function rhythmRecover(me,m){
+ if(!m.drama||!me.rhythmReset)return;
+ me.rhythmReset=false;me.rhythmPhase='recovery';
+ me.rhythmUntil=m.time+.55;me.holdT=null;
+ // An exaggerated step out for the game silhouette. Existing boundary/steering handles movement.
+ if(!me.d.beast&&!me.retrieving&&!me.down)backstep(me,m,.32);
+}
+function rhythmHit(me,op,m){
+ if(!m.drama)return;
+ const r=m.rhythm,oldSide=r.side,oldStreak=r.streak;
+ if(m.time-r.at>3.3||oldSide!==me.side)r.streak=1;else r.streak++;
+ r.side=me.side;r.at=m.time;r.sequence++;
+ if(oldSide!==null&&oldSide!==me.side&&oldStreak>=2&&m.time-(r.previousAt??-99)<3.3){
+  m.log(me.nm+' turns the momentum!',me.side,true);m.fx('callout',me,0,null,{n:'MOMENTUM SHIFT'});
+ }else if(r.streak===2){m.log(me.nm+' builds momentum.',me.side,true);m.fx('callout',me,0,null,{n:'MOMENTUM'});}
+ r.previousAt=m.time;
+}
 function think(me,op,dt,m){
   if(me.down||m.over)return;
   if(me.d.beast&&m.n>=3&&me.side===1&&!me.fleeing&&!(me.tr.includes('construct')||me.tr.includes('loyal'))){
@@ -822,7 +856,7 @@ function think(me,op,dt,m){
   {const h=MAP&&MAP.obs.length&&!los(me,op);if(h)me.hidT=(me.hidT||0)+dt;else{if((me.hidT||0)>1.2){me.stint=me.hidT;me.unhidAt=m.time;}me.hidT=0;}}
   if(me.state==='wind'&&me.act&&me.act.type==='pounce'){const v=(40+A*9)*3.2*dt;if(d>reachOf(me,me.wk)*.7){me.x+=dx/d*v;me.y+=dy/d*v*.8;keepIn(me);}}
   if(me.state==='wind'){me.t-=dt;if(me.t<=0){resolve(me,op,m,false);me.state='rec';me.t=.16;}return;}
-  if(me.state==='rec'){me.t-=dt;if(me.t<=0){me.state='idle';if(Math.random()<me.bp.retreat+(me.hp/me.max<.3&&me.bp.patience>.5?.3:0))backstep(me,m,.3+Math.random()*.4);}return;}
+  if(me.state==='rec'){me.t-=dt;if(me.t<=0){me.state='idle';if(Math.random()<me.bp.retreat+(me.hp/me.max<.3&&me.bp.patience>.5?.3:0))backstep(me,m,.3+Math.random()*.4);rhythmRecover(me,m);}return;}
   if(seekDropped(me,m,dt))return;
   if(m.grappling&&canGrapple(me,m)&&canGrapple(op,m)&&Math.hypot(me.x-op.x,me.y-op.y)<=38*(me.sz+op.sz)*.5&&Math.random()<dt*.85*grappleStyle(me)&&startGrapple(me,op,m))return;
   const stR=me.st/me.stMax;
@@ -918,6 +952,7 @@ function think(me,op,dt,m){
   const inR=d<=reachOf(me,me.wk)&&me.cd<=0&&me.st>=cost&&los(me,op);
   if(inR&&me.holdT===null)me.holdT=Math.random()*me.bp.patience*.8*(me.hp/me.max<.35?.5:1);
   if(inR&&(op.state==='rec'||op.stun>.2))me.holdT=0;
+  if(m.drama&&inR&&me.rhythmPhase==='burst'&&m.time-(me.rhythmAt??-99)<3.2)me.holdT=Math.min(me.holdT||0,.12);
   if(inR&&m.n>1&&me.side===1){const busy=m.f.filter(f=>f!==me&&f.side===me.side&&!f.down&&f.tgt===op&&f.state!=='idle').length;if(busy>=2)me.holdT=Math.max(me.holdT||0,.15+Math.random()*.25);}
   if(inR&&me.holdT>0){me.holdT-=dt;}
   if(inR&&me.holdT<=0){
@@ -939,6 +974,7 @@ function think(me,op,dt,m){
     me.t=me.sp?.45:.22/(.7+A*.05);me.swing=swingKind(me);if(me.swapAtk&&me.swapTo){me.swing=me.swapTo;me.t=Math.max(me.t,me.swapTo==='flamingo'?.42:.32);m.fx('callout',me,0,null,{n:me.swapTo==='flamingo'?'The Flamingo':'Stance switch'});me.swapTo=null;}me.wdur=me.t;me.mv=false;
     me.cd=1/(W[me.wk].s*(.6+A*.06))*(1.3-.3*stR);
     me.st-=8+W[me.wk].d*.5;
+    rhythmCommit(me,m);
     if(me.sp)m.fx('charge',me);
   }
 }
@@ -1069,6 +1105,7 @@ function calc(me,op,kind,mult,sp,act){
 function land(me,op,m,dmg){
   if(m.grappling&&op.grapple)releaseGrapple(op.grapple,m,'interrupt');
   op.hp=snap05(op.hp-dmg);me.dmgDone+=dmg;me.hits++;
+  rhythmHit(me,op,m);
   m.lastDmg=m.time;const src=me.src||'melee';me.lg.dmg[src]=(me.lg.dmg[src]||0)+dmg;op.lg.taken[src]=(op.lg.taken[src]||0)+dmg;
   op.hitT=.14;op.hurtAt=m.time;if(!(op.tr&&op.tr.includes('construct'))&&(dmg>op.max*.12||(op.stun<=0&&m.time-(op.hsAt||-9)>.6))){op.stun=Math.max(op.stun,.1+dmg/220);op.hsAt=m.time;}op.kx=me.f*Math.min(40,dmg*.6);
   if(op.hp>0){
@@ -2832,6 +2869,14 @@ function line(x1,y1,x2,y2,c,w){ctx.strokeStyle=c;ctx.lineWidth=w;ctx.beginPath()
 
 /* ---------- HUD ---------- */
 function setHud(){
+  const status=$('rhythmStatus'),show=$('dramatic').checked;
+  if(!show)status.textContent='Original combat rhythm';
+  else if(Number($('cntB').value)>1)status.textContent='Group combat · original pacing';
+  else if(!match||!match.drama)status.textContent='Dynamic rhythm · bursts, recovery and momentum';
+  else {const r=match.rhythm,active=match.time-r.at<3.3&&r.side!==null;
+   const phase=p=>p.rhythmPhase==='recovery'&&match.time<(p.rhythmUntil||0)?'Recovering':p.rhythmPhase==='burst'&&match.time-(p.rhythmAt??-99)<3.2?'Burst':p.rhythmPhase==='reset'?'End of exchange':'Ready';
+   status.textContent=match.f.map(p=>p.nm+': '+phase(p)).join('  ·  ')+(active?'  |  Momentum: '+(match.f.find(p=>p.side===r.side)?.nm||'')+' ('+r.streak+' hits)':'');
+  }
   const report=$('injuryReport');const text=!match?'Ring the bell to inspect fighters.':!match.physical?'Original rules: physical damage disabled.':match.f.map(f=>{if(!f.condition)return f.nm+' · creature (original rules)';const zones=DAMAGE_ZONES.filter(k=>f.condition[k]).map(k=>DAMAGE_NAMES[k]+' '+DAMAGE_LEVELS[f.condition[k]]);return f.nm+' · '+(f.down?'Down':zones.length?zones.join(', '):'Healthy')+' · '+W[f.wk].n+(f.missingGear.length?' · Dropped: '+f.missingGear.map(k=>W[k].n).join(', '):'')+(f.retrieving&&!f.retrieving.picked?' · Retrieving '+W[f.retrieving.wk].n:'')+(f.grapple&&!f.grapple.done&&!match.over?' · Clinch':match.time<(f.groundUntil||0)?' · Recovering from knockdown':'')+' · '+f.critTaken+' critical hit(s)';}).join('\n');if(report.textContent!==text)report.textContent=text;
   const fA=match?match.f[0]:null,team=match?match.f.slice(1):null,fB=team?team.find(f=>!f.down)||team[0]:null;
   const a=fA?fA.d:byId($('selR').value),b=fB?fB.d:byId($('selB').value);
@@ -2871,7 +2916,7 @@ let careers={};try{careers=JSON.parse(localStorage.getItem(CKEY)||'{}')||{};}cat
 const saveCar=()=>{try{localStorage.setItem(CKEY,JSON.stringify(careers));}catch(e){}};
 const carOf=id=>careers[id]||(careers[id]=newCareer());
 let CURMAP=genMap('arena');
-const opts=()=>{const a=$('selR').value,b=$('selB').value;const fa=byId(a),fb=byId(b);return {physical:$('physical').checked,retrieve:$('retrieve').checked,grappling:$('grapple').checked,disciplines:readDisciplines(),weapons:readWeapons(),inB:$('barrier').checked,type:$('mtype').value,cls:[$('clsR').value,$('clsB').value],ground:$('ground').value,count:Math.max(1,Math.min(30,+$('cntB').value||1)),ids:[a,b],car:[fa&&fa.beast?null:carOf(a),fb&&fb.beast?null:carOf(b)]};};
+const opts=()=>{const a=$('selR').value,b=$('selB').value;const fa=byId(a),fb=byId(b);return {physical:$('physical').checked,retrieve:$('retrieve').checked,grappling:$('grapple').checked,drama:$('dramatic').checked,disciplines:readDisciplines(),weapons:readWeapons(),inB:$('barrier').checked,type:$('mtype').value,cls:[$('clsR').value,$('clsB').value],ground:$('ground').value,count:Math.max(1,Math.min(30,+$('cntB').value||1)),ids:[a,b],car:[fa&&fa.beast?null:carOf(a),fb&&fb.beast?null:carOf(b)]};};
 const freshMap=()=>{CURMAP=genMap($('ground').value);MAP=CURMAP;size();};
 const clsVal=(sel,f)=>$(sel).value==='@built'?f.cls:$(sel).value;
 $('go').addEventListener('click',start);
@@ -2931,7 +2976,7 @@ for(const side of ['R','B']){
   $('sel'+side).addEventListener('change',()=>{syncCorner(side);changed();});
 }$('clsR').addEventListener('change',changed);$('clsB').addEventListener('change',changed);$('cntB').addEventListener('change',changed);$('barrier').addEventListener('change',changed);$('mtype').addEventListener('change',()=>{for(const side of ['R','B']){syncWeapons(side);syncDiscipline(side);}changed();});
 for(const side of ['R','B']){for(const id of ['weapon'+side,'backup'+side])$(id).addEventListener('change',()=>{syncWeapons(side);syncDiscipline(side);changed();});for(const id of ['discipline'+side,'secondary'+side,'skill'+side,'skill2'+side])$(id).addEventListener('change',()=>{syncDiscipline(side);changed();});}
-$('retrieve').addEventListener('change',changed);$('grapple').addEventListener('change',changed);$('ground').addEventListener('change',()=>{freshMap();changed();});
+$('retrieve').addEventListener('change',changed);$('grapple').addEventListener('change',changed);$('dramatic').addEventListener('change',changed);$('ground').addEventListener('change',()=>{freshMap();changed();});
 $('trainBtn').addEventListener('click',()=>{
   const a=byId($('selR').value),b=byId($('selB').value);if(!a||!b)return;
   $('trainOut').textContent='Training…';
